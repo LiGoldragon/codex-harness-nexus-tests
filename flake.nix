@@ -10,7 +10,8 @@
   # The 0.5.0 process line, published on its branch
   # signal-harness-subscription-0.5.0, packaged on its own lock; its
   # binaries alone are run, by the path CODEX_HARNESS_PROCESS_LINE names.
-  inputs.codex-harness-process-line.url = "github:LiGoldragon/codex-harness-nexus/f0cb3fbd2c3e6d6c33444f495a13550f2a284191";
+  # Its revision is held in flake.lock and asserted below.
+  inputs.codex-harness-process-line.url = "github:LiGoldragon/codex-harness-nexus";
   outputs =
     {
       self,

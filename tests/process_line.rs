@@ -256,7 +256,7 @@ impl Answering for Answers {
                 .recv_timeout(left)
                 .unwrap_or_else(|error| panic!("{what}: {error:?}; seen {seen:?}"));
             assert!(answer.starts_with("Changed"), "{what}: {answer}");
-            if !answer.contains(FLOW) {
+            if !named(&answer) {
                 continue;
             }
             let finished = done(&answer);
@@ -266,6 +266,14 @@ impl Answering for Answers {
             }
         }
     }
+}
+
+/// Whether the answer names the flow as a whole token: the raw session id,
+/// which holds the flow id inside one of its parts, never does.
+fn named(answer: &str) -> bool {
+    answer
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .any(|token| token == FLOW)
 }
 
 fn row(file: &mut fs::File, line: &str) {
@@ -344,7 +352,7 @@ fn a_rollout_under_the_configured_root_is_told_working_then_rested() {
     let resubscribed = again.next("Subscribed again");
     assert!(
         resubscribed.starts_with("Subscribed")
-            && resubscribed.contains(FLOW)
+            && named(&resubscribed)
             && resubscribed.contains("Flowing.Rested"),
         "{resubscribed}"
     );
