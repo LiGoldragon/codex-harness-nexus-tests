@@ -6,11 +6,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1795015588,
-        "narHash": "sha256-hhP824FYRmz/IFZXSKX9JzvTrEqtZoX6iaXpKT9srjM=",
+        "lastModified": 1796941140,
+        "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
         "owner": "LiGoldragon",
         "repo": "build-base",
-        "rev": "b175b98db04d616b714044b68ecc9374cead178f",
+        "rev": "4c0fca6e41e478eff827784d227dba87a9bab781",
         "type": "github"
       },
       "original": {
@@ -46,17 +46,17 @@
         "ethos": "ethos"
       },
       "locked": {
-        "lastModified": 1795015387,
-        "narHash": "sha256-GdmH/XwFs29dVCQQHx70x+KByzpeaU+RXttu8HDTn94=",
+        "lastModified": 1796942101,
+        "narHash": "sha256-CWtA9cMQ/dpw6dRoThxa7q5MBhpDNxge37JK8fZpalM=",
         "owner": "LiGoldragon",
         "repo": "codex-harness-nexus",
-        "rev": "d312b2ffec496855edbb095af63923393b03d212",
+        "rev": "ba8efabe375b82dcd56a4cc583605c8347c93606",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "codex-harness-nexus",
-        "rev": "d312b2ffec496855edbb095af63923393b03d212",
+        "rev": "ba8efabe375b82dcd56a4cc583605c8347c93606",
         "type": "github"
       }
     },
