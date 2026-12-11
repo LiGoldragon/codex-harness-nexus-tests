@@ -18,7 +18,7 @@ use codex_harness_nexus::{
 use codex_harness_translator::{CodexHarnessTranslator, TranslatorSettings};
 use flow::FlowId;
 use futures_util::StreamExt;
-use harness::{Event, FilePath, Flow, Observed, Response, Session, State};
+use harness::{Event, FilePath, Flow, Observed, Response, SessionId, State};
 use meta_signal_codex_harness_nexus::{
     Capacity, ConfigurationRefusal, FlowsRoot, IdentityProducer, SessionsDirectories, Set,
     ThreadDatabases,
@@ -171,7 +171,7 @@ impl Fixtured for Fixture {
     fn started(&self, path: Option<&Path>) -> Result<(), Output> {
         use signal_codex_harness_nexus::Answering;
         self.nexus.report(&Hook::SessionStart(SessionStart_Data {
-            session: Session(SESSION.into()),
+            session_id: SessionId(SESSION.into()),
             file_path_option: path.map(|path| FilePath(path.to_string_lossy().into_owned())),
         }))
     }
@@ -202,7 +202,7 @@ impl Fixtured for Fixture {
     fn record(&self) -> SessionRecord {
         self.nexus
             .store
-            .recall(Session(SESSION.into()))
+            .recall(SessionId(SESSION.into()))
             .unwrap()
             .expect("the session is remembered")
     }
@@ -318,10 +318,10 @@ fn a_hook_before_its_session_started_is_unregistered() {
     assert_eq!(
         fixture
             .nexus
-            .report(&Hook::PostToolUse(Session(SESSION.into()))),
-        Err(Output::ReportRefused(ReportFailure::Unregistered(Session(
-            SESSION.into()
-        ))))
+            .report(&Hook::PostToolUse(SessionId(SESSION.into()))),
+        Err(Output::ReportRefused(ReportFailure::Unregistered(
+            SessionId(SESSION.into())
+        )))
     );
 }
 
@@ -340,7 +340,7 @@ fn a_refusing_identity_producer_leaves_the_session_unidentified() {
         fixture
             .nexus
             .store
-            .recall(Session(SESSION.into()))
+            .recall(SessionId(SESSION.into()))
             .unwrap()
             .is_none()
     );

@@ -447,7 +447,7 @@ fn session_start() -> Input {
 /// The session's start, naming the rollout it will write, if it names one.
 fn session_start_at(rollout: Option<&Path>) -> Input {
     Input::Report(Hook::SessionStart(SessionStart_Data {
-        session: harness::Session(SESSION.into()),
+        session_id: harness::SessionId(SESSION.into()),
         file_path_option: rollout.map(|path| FilePath(path.to_string_lossy().into_owned())),
     }))
 }
@@ -679,11 +679,11 @@ fn a_rollout_in_a_sessions_directory_is_discovered_folded_and_shown() {
     let pair = Pair::started();
     pair.configured();
     assert_eq!(
-        pair.ask(Input::Report(Hook::PostToolUse(harness::Session(
+        pair.ask(Input::Report(Hook::PostToolUse(harness::SessionId(
             SESSION.into()
         )))),
         Ok(Output::ReportRefused(ReportFailure::Unregistered(
-            harness::Session(SESSION.into())
+            harness::SessionId(SESSION.into())
         ))),
         "a hook before its session started names no session"
     );
