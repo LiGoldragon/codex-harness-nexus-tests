@@ -1,11 +1,13 @@
 //! The Codex Harness Nexus as it is deployed: its pair launcher starts the
 //! daemon and its translator in a scratch place whose runtime and state are
 //! the test's own, and every exchange goes through the two CLIs,
-//! `codex-harness` and `codex-harness-meta`, each given its datom alone and
-//! reading its place from the configuration file the shared client names,
-//! `nexus/codex-harness.datom` under the scratch configuration home. The
-//! package is the one the `CODEX_HARNESS_NEXUS` variable names; its `bin`
-//! holds `codex-harness-pair` and both CLIs.
+//! `codex-harness` and `codex-harness-meta`, each given its datom alone, or
+//! through the hook client `codex-harness-hook`, given Codex's hook payload
+//! on its standard input. Each reads its place from the configuration file
+//! the shared client names, `nexus/codex-harness.datom` under the scratch
+//! configuration home. The package is the one the `CODEX_HARNESS_NEXUS`
+//! variable names; its `bin` holds `codex-harness-pair`, both CLIs and the
+//! hook client.
 //!
 //! Every wait is on an event: a socket appearing, an answer, a process
 //! ending. Each has a deadline, past which the test fails. A subscription,
@@ -13,11 +15,11 @@
 //! CLI writes them.
 
 use std::fs;
-use std::io::{BufRead as _, BufReader};
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, Output as ProcessOutput, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
@@ -107,6 +109,9 @@ trait Scratching: Sized {
     /// Writes a rollout whole beside the sessions directory, then moves it
     /// in, so the kernel's word names it once it holds every row.
     fn placed(&self, name: &str, rows: &[&str]);
+    /// Runs the hook client as Codex runs it, the payload on its standard
+    /// input, and what it did once it ended.
+    fn hooked(&self, payload: &str) -> ProcessOutput;
 }
 
 impl Scratching for Scratch {
@@ -193,6 +198,23 @@ impl Scratching for Scratch {
         let staged = self.path("staging").join(name);
         fs::write(&staged, rows.concat()).expect("staged rollout");
         fs::rename(&staged, self.path("sessions").join(name)).expect("rollout moved in");
+    }
+
+    fn hooked(&self, payload: &str) -> ProcessOutput {
+        let mut child = Command::new(Pair::executable("codex-harness-hook"))
+            .envs(self.environment())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the hook client starts");
+        child
+            .stdin
+            .take()
+            .expect("the hook client's input")
+            .write_all(payload.as_bytes())
+            .expect("the payload is written");
+        child.wait_with_output().expect("the hook client ends")
     }
 }
 
@@ -454,6 +476,35 @@ fn session_start_at(rollout: Option<&Path>) -> Input {
     }))
 }
 
+/// Codex's payload at the session's start, as its hook gives it, synthetic:
+/// it names the thread, no rollout yet, and fields the client leaves unread.
+fn session_start_payload() -> String {
+    serde_json::json!({
+        "hook_event_name": "SessionStart",
+        "session_id": SESSION,
+        "transcript_path": null,
+        "cwd": "/home/codex",
+        "source": "startup",
+    })
+    .to_string()
+}
+
+/// The hook client ended as a hook of ours must, whatever happened: with 0,
+/// having printed nothing.
+fn ended_silently(hooked: &ProcessOutput, payload: &str) {
+    assert_eq!(
+        hooked.status.code(),
+        Some(0),
+        "the hook client ends with 0 at {payload}"
+    );
+    assert!(
+        hooked.stdout.is_empty() && hooked.stderr.is_empty(),
+        "the hook client prints nothing at {payload}: {} {}",
+        String::from_utf8_lossy(&hooked.stdout),
+        String::from_utf8_lossy(&hooked.stderr)
+    );
+}
+
 /// The session as it starts, before its rollout is read.
 fn dry() -> Observed {
     Observed {
@@ -610,6 +661,61 @@ fn a_caller_that_dials_the_public_socket_itself_is_answered_as_the_translator_is
         Ok(()) => panic!("the direct subscription ended before it opened"),
     }
     pair.end(Member::Nexus);
+}
+
+#[test]
+fn the_hook_client_reports_codexs_session_start_through_the_pair() {
+    let pair = Pair::started();
+    pair.configured();
+    let payload = session_start_payload();
+    ended_silently(&pair.scratch.hooked(&payload), &payload);
+    let subscription = pair.subscribe();
+    assert_eq!(
+        subscription.next(),
+        Output::Subscribed(Frame::Opened(Observations(vec![dry()]))),
+        "the session the hook started is followed"
+    );
+    drop(subscription);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn the_hook_client_ends_with_0_and_prints_nothing_at_a_payload_it_cannot_report() {
+    let pair = Pair::started();
+    pair.configured();
+    let unstarted = serde_json::json!({
+        "hook_event_name": "PostToolUse",
+        "session_id": SESSION,
+    })
+    .to_string();
+    let unknown = serde_json::json!({
+        "hook_event_name": "PreToolUse",
+        "session_id": SESSION,
+    })
+    .to_string();
+    // Not JSON, an event the reader does not know, and a tool used in a
+    // session never started, which is read and sent, and refused.
+    for payload in ["{", unknown.as_str(), unstarted.as_str()] {
+        ended_silently(&pair.scratch.hooked(payload), payload);
+    }
+    let subscription = pair.subscribe();
+    assert_eq!(
+        subscription.next(),
+        Output::Subscribed(Frame::Opened(Observations(vec![]))),
+        "no payload started a session"
+    );
+    drop(subscription);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn the_hook_client_with_no_configuration_or_no_translator_ends_with_0_and_prints_nothing() {
+    let scratch = Scratch::made();
+    let payload = session_start_payload();
+    // The configuration names the place, but no translator listens there.
+    ended_silently(&scratch.hooked(&payload), &payload);
+    fs::remove_file(&scratch.configuration_file().path).expect("the configuration removed");
+    ended_silently(&scratch.hooked(&payload), &payload);
 }
 
 #[test]

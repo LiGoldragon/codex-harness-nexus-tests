@@ -4,7 +4,7 @@
   # The Nexus whose pair the tests run, at the revision its crates are
   # taken at through Cargo, built on this base.
   inputs.codex-harness-nexus = {
-    url = "github:LiGoldragon/codex-harness-nexus/66b60d80898b58bc1ad7b49c031f7ba787810bbd";
+    url = "github:LiGoldragon/codex-harness-nexus/a66eae65e3f6f1aa5bde222518a9b08990d6ad11";
     inputs.base.follows = "base";
   };
   outputs =
@@ -23,7 +23,7 @@
         { pkgs, toolchain, ... }:
         {
           fmt = pkgs.runCommand "codex-harness-nexus-tests-fmt" { nativeBuildInputs = [ toolchain ]; } ''
-            rustfmt --edition 2024 --check ${./src}/lib.rs ${./tests}/transitions.rs ${./tests}/nexus.rs ${./tests}/pair.rs ${./tests}/store.rs
+            rustfmt --edition 2024 --check ${./src}/lib.rs ${./tests}/transitions.rs ${./tests}/nexus.rs ${./tests}/pair.rs ${./tests}/store.rs ${./tests}/hook.rs
             touch "$out"
           '';
         };

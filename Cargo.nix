@@ -325,13 +325,13 @@ rec {
       };
       "codex-harness-nexus" = rec {
         crateName = "codex-harness-nexus";
-        version = "0.6.3";
+        version = "0.6.4";
         edition = "2024";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "66b60d80898b58bc1ad7b49c031f7ba787810bbd";
-          sha256 = "0bw9vy3gn6fq28pwgvh1kycgpjnqv614m9pp62z715msz5zk5j7m";
+          rev = "a66eae65e3f6f1aa5bde222518a9b08990d6ad11";
+          sha256 = "1xq69f2fwba2xl9iy2l68h1qlxmzq2w7hgq44s5hfzdxwb74x4vp";
         };
         libName = "codex_harness_nexus";
         dependencies = [
@@ -439,7 +439,7 @@ rec {
       };
       "codex-harness-nexus-tests" = rec {
         crateName = "codex-harness-nexus-tests";
-        version = "0.1.4";
+        version = "0.1.5";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         libName = "codex_harness_nexus_tests";
@@ -506,6 +506,10 @@ rec {
             packageId = "notify";
           }
           {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
             name = "signal";
             packageId = "signal";
             usesDefaultFeatures = false;
@@ -550,14 +554,14 @@ rec {
       };
       "codex-harness-translator" = rec {
         crateName = "codex-harness-translator";
-        version = "0.6.3";
+        version = "0.6.4";
         edition = "2024";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "66b60d80898b58bc1ad7b49c031f7ba787810bbd";
-          sha256 = "0bw9vy3gn6fq28pwgvh1kycgpjnqv614m9pp62z715msz5zk5j7m";
+          rev = "a66eae65e3f6f1aa5bde222518a9b08990d6ad11";
+          sha256 = "1xq69f2fwba2xl9iy2l68h1qlxmzq2w7hgq44s5hfzdxwb74x4vp";
         };
         libName = "codex_harness_translator";
         dependencies = [
