@@ -10,8 +10,8 @@ publish = false
 [dependencies]
 harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "0354a2e4de18d9833d9daceec87fdf72e43cd46b", default-features = false }
 flow = { package = "flow-ethos", git = "https://github.com/LiGoldragon/flow", rev = "58d9a7aef57b064bfa62de4a36730e0ea57de3dd", default-features = false }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "a3480d0db5d6c307f830cf14a9419bad11a39c9c" }
-codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "a3480d0db5d6c307f830cf14a9419bad11a39c9c", features = ["text"] }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "e3c0433c6fcfb67a5c316f466b658a2d339d6e50" }
+codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "e3c0433c6fcfb67a5c316f466b658a2d339d6e50", features = ["text"] }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "5864ab82392be20e01708a01c92c2e3638c49461", default-features = false }
 signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/signal-codex-harness-nexus", rev = "4c88912cf2cad0733518092cbad7d5b1feb461a5", default-features = false, features = ["datom"] }
 meta-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/meta-signal-codex-harness-nexus", rev = "cc47835c14643863849bc9df27e9074cdbd6bede", default-features = false, features = ["datom"] }

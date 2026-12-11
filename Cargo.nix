@@ -330,8 +330,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "a3480d0db5d6c307f830cf14a9419bad11a39c9c";
-          sha256 = "0jqy2va1jig6sic21w9y66scc6nyaw05ch2pwli8dwc00zc6z9jr";
+          rev = "e3c0433c6fcfb67a5c316f466b658a2d339d6e50";
+          sha256 = "17s2gc7v2ia1igvv2szad09r7j5g1lq33jfxbr5g3nc50hs1xh7h";
         };
         libName = "codex_harness_nexus";
         dependencies = [
@@ -565,8 +565,8 @@ rec {
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "a3480d0db5d6c307f830cf14a9419bad11a39c9c";
-          sha256 = "0jqy2va1jig6sic21w9y66scc6nyaw05ch2pwli8dwc00zc6z9jr";
+          rev = "e3c0433c6fcfb67a5c316f466b658a2d339d6e50";
+          sha256 = "17s2gc7v2ia1igvv2szad09r7j5g1lq33jfxbr5g3nc50hs1xh7h";
         };
         libName = "codex_harness_translator";
         dependencies = [

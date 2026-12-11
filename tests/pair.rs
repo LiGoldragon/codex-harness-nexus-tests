@@ -1927,6 +1927,55 @@ fn a_hook_name_codex_does_not_list_leaves_the_install_untrusted_and_the_listed_h
 }
 
 #[test]
+fn a_hook_name_in_a_case_codex_does_not_read_is_untrusted_beside_the_name_it_reads() {
+    let pair = Pair::started();
+    pair.configured();
+    let home = CodexHome::made(&pair.scratch, "codex-home");
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    for set in hook_settings(
+        &["SessionStart", "sessionStart"],
+        &client,
+        &codex_executable(),
+        &[&home],
+    ) {
+        pair.set(set);
+    }
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path,
+            installation: meta::Installation::Untrusted(diagnostic),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the home is installed untrusted: {installations:?}");
+    };
+    assert_eq!(*file_path, home.file_path());
+    assert!(
+        diagnostic.0.contains("sessionStart") && !diagnostic.0.contains("SessionStart"),
+        "the installation names the spelling Codex does not read, and only it: {diagnostic:?}"
+    );
+    let events = home.hooks_json_value();
+    assert!(
+        events["hooks"].get("SessionStart").is_some()
+            && events["hooks"].get("sessionStart").is_some(),
+        "both names are written to hooks.json: {events}"
+    );
+    assert_eq!(
+        home.listed()
+            .iter()
+            .filter(|hook| hook.command == client)
+            .count(),
+        1,
+        "Codex lists ours once, under the spelling it reads"
+    );
+    ours_is_trusted(&home, "session_start:0:0", &client);
+    pair.end(Member::Nexus);
+}
+
+#[test]
 fn a_removal_while_the_codex_executable_is_missing_is_untrusted_and_a_retry_clears_the_old_trust() {
     let Installed { pair, home, client } = Installed::made();
     let foreign_hash = home.hook("session_start:0:0").current_hash;

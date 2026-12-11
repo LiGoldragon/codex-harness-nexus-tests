@@ -1,6 +1,6 @@
 {
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=a3480d0db5d6c307f830cf14a9419bad11a39c9c#0.7.0": "0jqy2va1jig6sic21w9y66scc6nyaw05ch2pwli8dwc00zc6z9jr",
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=a3480d0db5d6c307f830cf14a9419bad11a39c9c#codex-harness-translator@0.7.0": "0jqy2va1jig6sic21w9y66scc6nyaw05ch2pwli8dwc00zc6z9jr",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=e3c0433c6fcfb67a5c316f466b658a2d339d6e50#0.7.0": "17s2gc7v2ia1igvv2szad09r7j5g1lq33jfxbr5g3nc50hs1xh7h",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=e3c0433c6fcfb67a5c316f466b658a2d339d6e50#codex-harness-translator@0.7.0": "17s2gc7v2ia1igvv2szad09r7j5g1lq33jfxbr5g3nc50hs1xh7h",
   "git+https://github.com/LiGoldragon/datom-codec?rev=740e59ca7f30ab6faa675537d896fb9a38f46d1c#0.40.0": "1xp81lq04127p3a145b72g7k43c6j90rwykcnjd7hqn5xypscfga",
   "git+https://github.com/LiGoldragon/datom-codec?rev=740e59ca7f30ab6faa675537d896fb9a38f46d1c#datom-codec-derive@0.35.0": "1xp81lq04127p3a145b72g7k43c6j90rwykcnjd7hqn5xypscfga",
   "git+https://github.com/LiGoldragon/ethos-zero?rev=e6081fccf52a60b8facd8f66b79f733f5e093689#36.0.0": "1y2d0jm5gmblnh9k1r2bpbz2fkjimd47vyk781npwv2gzrd9yd60",
