@@ -15,6 +15,7 @@
 use std::fs;
 use std::io::{BufRead as _, BufReader};
 use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
@@ -24,12 +25,13 @@ use codex_harness_nexus::CodexHarness;
 use flow::FlowId;
 use harness::{Event, FilePath, Flow, Observed, State, Tokens};
 use meta_signal_codex_harness_nexus as meta;
-use nexus_exchange::{MemoryPlacing as _, SocketPaths};
+use nexus_exchange::{ExchangeError, MemoryPlacing as _, SocketPaths};
+use nexus_querying::{ExchangeFollowing as _, Patience, Querying as _, QueryingConnection};
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::Pid;
 use notify::{RecursiveMode, Watcher as _};
 use shared_translator::{Place, PlaceName, Runtime, State as PlaceState};
-use signal::Frame;
+use signal::{Frame, FrameCapacity};
 use signal_codex_harness_nexus::{
     Changed, Hook, Input, Observations, Output, ReportFailure, SessionStart_Data,
 };
@@ -531,16 +533,12 @@ fn the_public_socket_opens_only_once_the_configuration_is_ready() {
         "a sessions directory there is not awaited"
     );
     let configuration = readout.configuration;
-    assert!(
-        configuration.text_budget_option.is_some(),
-        "the readout carries the translator's text budget, the bootstrap's to start"
-    );
     assert_eq!(
         configuration,
         meta::Configuration {
-            // The text budget is the translator's, which the next test
-            // reads back once set.
-            text_budget_option: configuration.text_budget_option.clone(),
+            // The text budget is the Nexus's, shown once set, as a later
+            // test reads it back.
+            text_budget_option: None,
             flows_root_option: Some(meta::FlowsRoot(pair.scratch.text("flows"))),
             identity_producer_option: Some(meta::IdentityProducer(pair.scratch.text("flow-id"))),
             sessions_directories_option: Some(meta::SessionsDirectories(vec![FilePath(
@@ -549,6 +547,41 @@ fn the_public_socket_opens_only_once_the_configuration_is_ready() {
             thread_databases_option: Some(meta::ThreadDatabases(vec![])),
             capacity_option: Some(meta::Capacity(16)),
         }
+    );
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_caller_that_is_not_the_paired_translator_is_refused_unbound() {
+    let pair = Pair::started();
+    pair.configured();
+    // This process is not the paired translator: it dials the public socket
+    // itself, greets it and asks, and is answered once, typed, then the
+    // exchange ends.
+    let stream = UnixStream::connect(pair.sockets().public).expect("the public socket is dialed");
+    let mut direct = QueryingConnection::<Input, Output>::greeted(
+        stream,
+        Patience::Progress(DEADLINE),
+        FrameCapacity::from(1 << 20),
+    )
+    .expect("the contract is greeted");
+    direct.open(session_start()).expect("the report is sent");
+    let mut answers = vec![];
+    direct
+        .follow::<ExchangeError>(|answer| {
+            answers.push(answer);
+            Ok(())
+        })
+        .expect("the exchange ends once answered");
+    assert_eq!(
+        answers,
+        vec![Output::ReportRefused(ReportFailure::UnboundPeer)],
+        "a direct caller's report is refused, and it is told why"
+    );
+    assert_eq!(
+        pair.ask(session_start()),
+        Ok(Output::Reported),
+        "the paired translator still reports"
     );
     pair.end(Member::Nexus);
 }
@@ -607,7 +640,7 @@ fn an_invalid_setting_is_refused_typed_and_never_kept() {
     assert_eq!(
         configuration,
         meta::Configuration {
-            text_budget_option: configuration.text_budget_option.clone(),
+            text_budget_option: None,
             flows_root_option: None,
             identity_producer_option: None,
             sessions_directories_option: None,
@@ -621,40 +654,7 @@ fn an_invalid_setting_is_refused_typed_and_never_kept() {
 }
 
 #[test]
-fn the_text_budget_is_answered_by_the_translator_and_bounds_its_reading() {
-    let pair = Pair::started();
-    let tight = meta::TextBudget {
-        node_limit: meta::NodeLimit(2),
-        depth_limit: meta::DepthLimit(2),
-    };
-    // Set before the Nexus is configured: the Nexus refuses a text budget
-    // as TranslatorSetting, so this answer is the translator's own.
-    assert_eq!(
-        pair.meta(meta::Input::Configure(meta::Set::TextBudget(tight.clone()))),
-        meta::Output::Configured(meta::Set::TextBudget(tight))
-    );
-    pair.configured();
-    let refused = pair
-        .ask(session_start())
-        .expect_err("a request beyond the budget is not read");
-    assert!(
-        refused.contains("Budget"),
-        "the translator refuses it for its budget: {refused}"
-    );
-    let roomy = meta::TextBudget {
-        node_limit: meta::NodeLimit(1024),
-        depth_limit: meta::DepthLimit(32),
-    };
-    assert_eq!(
-        pair.meta(meta::Input::Configure(meta::Set::TextBudget(roomy.clone()))),
-        meta::Output::Configured(meta::Set::TextBudget(roomy))
-    );
-    assert_eq!(pair.ask(session_start()), Ok(Output::Reported));
-    pair.end(Member::Nexus);
-}
-
-#[test]
-fn the_configuration_readout_shows_the_translators_text_budget() {
+fn the_configuration_readout_shows_the_nexus_text_budget() {
     let pair = Pair::started();
     pair.configured();
     let budget = meta::TextBudget {
@@ -880,23 +880,23 @@ fn a_sessions_directory_removed_and_made_anew_is_watched_again() {
 }
 
 #[test]
-fn an_open_meta_subscription_carries_each_change_of_the_translator_and_the_nexus() {
+fn an_open_meta_subscription_carries_each_change_of_the_nexus_the_text_budget_among_them() {
     let pair = Pair::started();
     pair.configured();
     let subscription = pair.meta_subscribe();
     let meta::Output::Subscribed(Frame::Opened(readout)) = subscription.next() else {
         panic!("the meta subscription opens on the readout");
     };
-    assert!(
-        readout.configuration.text_budget_option.is_some(),
-        "it opens with the translator's text budget"
+    assert_eq!(
+        readout.configuration.text_budget_option, None,
+        "it opens with no text budget, none being set"
     );
     assert_eq!(
         readout.awaited_directories,
         meta::AwaitedDirectories(vec![])
     );
-    // The translator's own setting, set on the meta socket while the
-    // subscription is open.
+    // The text budget, set on the meta socket while the subscription is
+    // open.
     let budget = meta::Set::TextBudget(meta::TextBudget {
         node_limit: meta::NodeLimit(1024),
         depth_limit: meta::DepthLimit(32),
@@ -908,7 +908,7 @@ fn an_open_meta_subscription_carries_each_change_of_the_translator_and_the_nexus
     assert_eq!(
         subscription.next(),
         meta::Output::Subscribed(Frame::Changed(meta::ConfigurationChange::Set(budget))),
-        "the translator's text budget reaches the open subscription"
+        "the Nexus's text budget reaches the open subscription"
     );
     // A Nexus setting: sessions directories not yet there.
     let later = pair.scratch.path("later/sessions");

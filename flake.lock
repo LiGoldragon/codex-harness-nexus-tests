@@ -6,11 +6,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796941140,
+        "lastModified": 1796575197,
         "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
         "owner": "LiGoldragon",
         "repo": "build-base",
-        "rev": "4c0fca6e41e478eff827784d227dba87a9bab781",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
         "type": "github"
       },
       "original": {
@@ -25,17 +25,19 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1794286093,
-        "narHash": "sha256-RLDe5rpjlg3BuN6Su/pXiHcyVLF8FQaQNWY7w5WmSvM=",
-        "owner": "LiGoldragon",
-        "repo": "build-base",
-        "rev": "f07e7bc38348a2d8cb7f3534d4d25ed84213d5a8",
-        "type": "github"
+        "lastModified": 1796575197,
+        "narHash": "sha256-d84SgLtQrdfTATod8y3PWR0qA+ed9/qyfQmW3g+8XVM=",
+        "ref": "refs/heads/main",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "revCount": 135,
+        "type": "git",
+        "url": "https://github.com/LiGoldragon/build-base"
       },
       "original": {
-        "owner": "LiGoldragon",
-        "repo": "build-base",
-        "type": "github"
+        "ref": "refs/heads/main",
+        "rev": "a019d3d7daedec5f799fbd11ec85b432a36eb15a",
+        "type": "git",
+        "url": "https://github.com/LiGoldragon/build-base"
       }
     },
     "codex-harness-nexus": {
@@ -46,33 +48,34 @@
         "ethos": "ethos"
       },
       "locked": {
-        "lastModified": 1796965299,
-        "narHash": "sha256-IHo1XZbcEapXJWAeStf7YJ6P5y7FBe02QeSEvGc9/Dk=",
+        "lastModified": 1796967937,
+        "narHash": "sha256-Sbe3RC9+/2hBbB2c3JIjjJ/BqDilaatW8caX6B4HXKE=",
         "owner": "LiGoldragon",
         "repo": "codex-harness-nexus",
-        "rev": "a84a3985633a83b03e18c5628c3579b07ba8cda9",
+        "rev": "2c55933130debfb90bec73e67dadd356c346a4c7",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "codex-harness-nexus",
-        "rev": "a84a3985633a83b03e18c5628c3579b07ba8cda9",
+        "rev": "2c55933130debfb90bec73e67dadd356c346a4c7",
         "type": "github"
       }
     },
     "datom-codec": {
       "flake": false,
       "locked": {
-        "lastModified": 1794257160,
-        "narHash": "sha256-TcRIc4h8i4rFH33WuTEa9IASXY0XP1eGxtkWl6anl6E=",
+        "lastModified": 1796958583,
+        "narHash": "sha256-6jmmr+/FYniatGx6nkGShg0yzxNnFRLUuEcEAjAN6PY=",
         "owner": "LiGoldragon",
         "repo": "datom-codec",
-        "rev": "09a0526949b043f921b6d3ce115b7f455291f2e2",
+        "rev": "740e59ca7f30ab6faa675537d896fb9a38f46d1c",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "datom-codec",
+        "rev": "740e59ca7f30ab6faa675537d896fb9a38f46d1c",
         "type": "github"
       }
     },
@@ -83,11 +86,11 @@
         "protos": "protos"
       },
       "locked": {
-        "lastModified": 1794977576,
-        "narHash": "sha256-IHg05LRud1yqBIdvcG2WVl4jyXOHLM2K/eds/oDLK/E=",
+        "lastModified": 1796959313,
+        "narHash": "sha256-wDSfWv5PbH5tQGf6fUirUU4n/rpL5DATtHTVV6oETfg=",
         "owner": "LiGoldragon",
         "repo": "ethos-zero",
-        "rev": "415c3703621c528dd1b587725ab8cec1747cf126",
+        "rev": "e6081fccf52a60b8facd8f66b79f733f5e093689",
         "type": "github"
       },
       "original": {
@@ -175,16 +178,17 @@
     "protos": {
       "flake": false,
       "locked": {
-        "lastModified": 1794256958,
-        "narHash": "sha256-64lMjBC1Kly7o0PsvfNdXW7Hk1dpzyZyr5BX3Oe/PAM=",
+        "lastModified": 1796958332,
+        "narHash": "sha256-wIvXqCV1c7P8sfK3Bwp0/SnItMKY+eGZRqmJatvIvzE=",
         "owner": "LiGoldragon",
         "repo": "protos",
-        "rev": "c93b598025984f8a73e70aa18b8e8a6fdfdfdfd8",
+        "rev": "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "protos",
+        "rev": "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3",
         "type": "github"
       }
     },

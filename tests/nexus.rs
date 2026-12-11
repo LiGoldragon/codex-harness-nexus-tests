@@ -7,15 +7,19 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
-use std::sync::{Mutex, RwLock};
 use std::time::Duration;
 
-use codex_harness_nexus::{
-    Channelled, Followed, HarnessNexus, Locking, Opening, Operation, Performing, Remembering,
-    Rollout, SessionRecord, SessionsWatch, Store, WatchWord, Watching,
+use codex_harness_nexus::emission::{
+    ClaimIdentity_Data, Emittable as _, IdentityClaim_Data, RolloutFinding_Data,
+    RolloutIdentity_Data, RolloutReading_Data,
 };
-use codex_harness_translator::{CodexHarnessTranslator, TranslatorSettings};
+use codex_harness_nexus::{
+    Carried, Channelled, Followed, HarnessNexus, Locking, Opening, Operation, Performing,
+    Remembering, Rollout, SessionRecord, SessionsWatch, Store, Watch, WatchWord, Watching,
+};
+use codex_harness_translator::CodexHarnessTranslator;
 use flow::FlowId;
 use futures_util::StreamExt;
 use harness::{Event, FilePath, Flow, Observed, Response, SessionId, State};
@@ -23,12 +27,12 @@ use meta_signal_codex_harness_nexus::{
     Capacity, ConfigurationRefusal, FlowsRoot, IdentityProducer, SessionsDirectories, Set,
     ThreadDatabases,
 };
+use nexus::Unobserved;
 use signal::Frame;
 use signal_codex_harness_nexus::{
     ByteOffset, Changed, Hook, IdentityFailure, Output, ParseFailure, ReportFailure,
     SessionStart_Data, Transition_Data,
 };
-use translator_serving::ValidTextBudget;
 
 const SESSION_META: &str =
     "{\"type\":\"session_meta\",\"payload\":{\"id\":\"01a1e4cb-c2d2-7d91-86ea-0b4c85ce34be\"}}\n";
@@ -47,7 +51,7 @@ const DEADLINE: Duration = Duration::from_secs(60);
 /// follows itself, as the daemon's watch thread does.
 struct Fixture {
     directory: tempfile::TempDir,
-    nexus: HarnessNexus<CodexHarnessTranslator>,
+    nexus: HarnessNexus<InProcessTranslator>,
     words: Receiver<WatchWord>,
 }
 
@@ -59,7 +63,7 @@ trait Fixtured: Sized {
     fn started(&self, path: Option<&Path>) -> Result<(), Output>;
     fn append(&self, path: &Path, text: &str);
     fn read(&self, path: &Path) -> Vec<Changed>;
-    /// Performs one operation, which the lane fails nowhere, and answers
+    /// Performs one operation, which goes unobserved nowhere, and answers
     /// the changes it committed.
     fn performed(&self, operation: Operation) -> Vec<Changed>;
     fn record(&self) -> SessionRecord;
@@ -77,13 +81,13 @@ trait Made: Sized {
     fn made(memory: &Path) -> (Self, Receiver<WatchWord>);
 }
 
-impl Made for HarnessNexus<CodexHarnessTranslator> {
+impl Made for HarnessNexus<InProcessTranslator> {
     fn made(memory: &Path) -> (Self, Receiver<WatchWord>) {
         let (sessions_watch, words) = SessionsWatch::channelled();
         (
             HarnessNexus {
                 store: Store::open(memory).unwrap(),
-                translator: CodexHarnessTranslator::in_process(),
+                translator: InProcessTranslator(CodexHarnessTranslator),
                 serial: Mutex::new(()),
                 observations: Mutex::new(None),
                 configurations: Mutex::new(None),
@@ -94,18 +98,34 @@ impl Made for HarnessNexus<CodexHarnessTranslator> {
     }
 }
 
-/// The translator's emissions, answered in this process.
-trait InProcess {
-    fn in_process() -> Self;
+/// The translator's emissions, answered in this process: each is carried to
+/// the translator directly, and is never unobserved.
+struct InProcessTranslator(CodexHarnessTranslator);
+
+impl Carried<InProcessTranslator> for SessionId {
+    fn carried(&self, translator: &InProcessTranslator) -> Result<RolloutFinding_Data, Unobserved> {
+        Ok(self.emit(&translator.0))
+    }
 }
 
-impl InProcess for CodexHarnessTranslator {
-    fn in_process() -> Self {
-        Self {
-            settings: RwLock::new(TranslatorSettings {
-                text_budget: ValidTextBudget::MAXIMUM,
-            }),
-        }
+impl Carried<InProcessTranslator> for ClaimIdentity_Data {
+    fn carried(&self, translator: &InProcessTranslator) -> Result<IdentityClaim_Data, Unobserved> {
+        Ok(self.emit(&translator.0))
+    }
+}
+
+impl Carried<InProcessTranslator> for Watch {
+    fn carried(&self, translator: &InProcessTranslator) -> Result<RolloutReading_Data, Unobserved> {
+        Ok(self.emit(&translator.0))
+    }
+}
+
+impl Carried<InProcessTranslator> for FilePath {
+    fn carried(
+        &self,
+        translator: &InProcessTranslator,
+    ) -> Result<RolloutIdentity_Data, Unobserved> {
+        Ok(self.emit(&translator.0))
     }
 }
 
@@ -195,7 +215,7 @@ impl Fixtured for Fixture {
 
     fn performed(&self, operation: Operation) -> Vec<Changed> {
         let performed = self.nexus.perform(operation).unwrap();
-        assert_eq!(performed.lane_failure_option, None);
+        assert_eq!(performed.unobserved_option, None);
         performed.changed_vector
     }
 
@@ -285,18 +305,42 @@ fn a_configuration_value_is_checked_before_it_is_kept() {
 }
 
 #[test]
-fn the_nexus_refuses_a_text_budget_as_its_translators_setting() {
+fn the_nexus_keeps_a_valid_text_budget_and_answers_it_configured() {
+    use meta_signal_codex_harness_nexus::{Answering, DepthLimit, NodeLimit, TextBudget};
+    let fixture = Fixture::fixture(PRODUCER);
+    let budget = TextBudget {
+        node_limit: NodeLimit(1024),
+        depth_limit: DepthLimit(32),
+    };
+    assert_eq!(
+        fixture.nexus.configure(&Set::TextBudget(budget.clone())),
+        Ok(Set::TextBudget(budget.clone()))
+    );
+    assert_eq!(
+        fixture
+            .nexus
+            .store
+            .configuration()
+            .unwrap()
+            .text_budget_option,
+        Some(budget)
+    );
+}
+
+#[test]
+fn the_nexus_refuses_an_invalid_text_budget_and_keeps_none() {
     use meta_signal_codex_harness_nexus::{
         Answering, DepthLimit, NodeLimit, Output as MetaOutput, TextBudget,
     };
     let fixture = Fixture::fixture(PRODUCER);
+    let budget = TextBudget {
+        node_limit: NodeLimit(0),
+        depth_limit: DepthLimit(32),
+    };
     assert_eq!(
-        fixture.nexus.configure(&Set::TextBudget(TextBudget {
-            node_limit: NodeLimit(1024),
-            depth_limit: DepthLimit(32),
-        })),
+        fixture.nexus.configure(&Set::TextBudget(budget.clone())),
         Err(MetaOutput::ConfigureRefused(
-            ConfigurationRefusal::TranslatorSetting
+            ConfigurationRefusal::InvalidTextBudget(budget)
         ))
     );
     assert_eq!(

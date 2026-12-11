@@ -1,0 +1,116 @@
+[
+    SessionRecord {
+        session_id: SessionId(
+            "session-pending-0002",
+        ),
+        observed: Observed {
+            flow_id: FlowId(
+                "b4d5e6",
+            ),
+            state: Flowing(
+                Rested,
+            ),
+            tokens: Tokens(
+                678,
+            ),
+            background_work_vector: [],
+        },
+        rollout: Pending(
+            FilePath(
+                "/home/fixture/.codex/sessions/2026/12/10/rollout-pending-0002.jsonl",
+            ),
+        ),
+    },
+    SessionRecord {
+        session_id: SessionId(
+            "session-unlocated-0003",
+        ),
+        observed: Observed {
+            flow_id: FlowId(
+                "c7f8a9",
+            ),
+            state: Ended,
+            tokens: Tokens(
+                0,
+            ),
+            background_work_vector: [],
+        },
+        rollout: Unlocated,
+    },
+    SessionRecord {
+        session_id: SessionId(
+            "session-watched-0001",
+        ),
+        observed: Observed {
+            flow_id: FlowId(
+                "a1b2c3",
+            ),
+            state: Flowing(
+                Working,
+            ),
+            tokens: Tokens(
+                12345,
+            ),
+            background_work_vector: [
+                BackgroundWork {
+                    work_id: WorkId(
+                        "work-shell-0001",
+                    ),
+                    work_kind: Shell,
+                    description: Description(
+                        "cargo build --release",
+                    ),
+                },
+            ],
+        },
+        rollout: Watched(
+            Watch {
+                flow_id: FlowId(
+                    "a1b2c3",
+                ),
+                file_path: FilePath(
+                    "/home/fixture/.codex/sessions/2026/12/10/rollout-watched-0001.jsonl",
+                ),
+                byte_offset: ByteOffset(
+                    4096,
+                ),
+            },
+        ),
+    },
+]
+Configuration {
+    text_budget_option: None,
+    flows_root_option: Some(
+        FlowsRoot(
+            "/var/lib/flows",
+        ),
+    ),
+    identity_producer_option: Some(
+        IdentityProducer(
+            "flow-identity-producer",
+        ),
+    ),
+    sessions_directories_option: Some(
+        SessionsDirectories(
+            [
+                FilePath(
+                    "/home/fixture/.codex/sessions",
+                ),
+            ],
+        ),
+    ),
+    thread_databases_option: Some(
+        ThreadDatabases(
+            [
+                FilePath(
+                    "/home/fixture/.codex/state_5.sqlite",
+                ),
+            ],
+        ),
+    ),
+    capacity_option: Some(
+        Capacity(
+            64,
+        ),
+    ),
+}

@@ -92,8 +92,8 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "codex-harness-nexus"
-version = "0.6.1"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=a84a3985633a83b03e18c5628c3579b07ba8cda9#a84a3985633a83b03e18c5628c3579b07ba8cda9"
+version = "0.6.2"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=2c55933130debfb90bec73e67dadd356c346a4c7#2c55933130debfb90bec73e67dadd356c346a4c7"
 dependencies = [
  "datom-codec",
  "flow-ethos",
@@ -112,19 +112,23 @@ dependencies = [
  "signal-codex-harness-nexus",
  "tokio",
  "translator",
+ "translator-serving",
 ]
 
 [[package]]
 name = "codex-harness-nexus-tests"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "codex-harness-nexus",
  "codex-harness-translator",
  "flow-ethos",
  "futures-util",
  "harness-nexus-library",
+ "memory-engine",
  "meta-signal-codex-harness-nexus",
+ "nexus",
  "nexus-exchange",
+ "nexus-querying",
  "nix",
  "notify",
  "signal",
@@ -138,8 +142,8 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-translator"
-version = "0.6.1"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=a84a3985633a83b03e18c5628c3579b07ba8cda9#a84a3985633a83b03e18c5628c3579b07ba8cda9"
+version = "0.6.2"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=2c55933130debfb90bec73e67dadd356c346a4c7#2c55933130debfb90bec73e67dadd356c346a4c7"
 dependencies = [
  "codex-harness-nexus",
  "datom-codec",
@@ -173,8 +177,8 @@ dependencies = [
 
 [[package]]
 name = "datom-codec"
-version = "0.33.1"
-source = "git+https://github.com/LiGoldragon/datom-codec?rev=09a0526#09a0526949b043f921b6d3ce115b7f455291f2e2"
+version = "0.40.0"
+source = "git+https://github.com/LiGoldragon/datom-codec?rev=740e59ca7f30ab6faa675537d896fb9a38f46d1c#740e59ca7f30ab6faa675537d896fb9a38f46d1c"
 dependencies = [
  "datom-codec-derive",
  "protos",
@@ -183,8 +187,8 @@ dependencies = [
 
 [[package]]
 name = "datom-codec-derive"
-version = "0.32.3"
-source = "git+https://github.com/LiGoldragon/datom-codec?rev=09a0526#09a0526949b043f921b6d3ce115b7f455291f2e2"
+version = "0.35.0"
+source = "git+https://github.com/LiGoldragon/datom-codec?rev=740e59ca7f30ab6faa675537d896fb9a38f46d1c#740e59ca7f30ab6faa675537d896fb9a38f46d1c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -204,27 +208,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
 name = "ethos-zero"
-version = "22.0.0"
-source = "git+https://github.com/LiGoldragon/ethos-zero?rev=1976e45#1976e45fe1edfd5676cb33919dba1ec20c785a02"
-dependencies = [
- "datom-codec",
- "prettyplease",
- "proc-macro2",
- "protos",
- "quote",
- "rkyv",
- "syn 3.0.5",
-]
-
-[[package]]
-name = "ethos-zero"
-version = "30.0.0"
-source = "git+https://github.com/LiGoldragon/ethos-zero?rev=b97d952#b97d9526909a1ecebf61339f5723eaca53de5dca"
+version = "36.0.0"
+source = "git+https://github.com/LiGoldragon/ethos-zero?rev=e6081fccf52a60b8facd8f66b79f733f5e093689#e6081fccf52a60b8facd8f66b79f733f5e093689"
 dependencies = [
  "datom-codec",
  "prettyplease",
@@ -249,11 +239,11 @@ checksum = "3e0f1c7c3a72c66fd80abe965175f7523475c0489a87d3ff9d6e8c87d87a9d2d"
 
 [[package]]
 name = "flow-ethos"
-version = "0.54.3"
-source = "git+https://github.com/LiGoldragon/flow?rev=062ef9e1#062ef9e14abbf6552b257e9ce7e1c22f5bc00c27"
+version = "0.62.0"
+source = "git+https://github.com/LiGoldragon/flow?rev=58d9a7aef57b064bfa62de4a36730e0ea57de3dd#58d9a7aef57b064bfa62de4a36730e0ea57de3dd"
 dependencies = [
  "datom-codec",
- "ethos-zero 22.0.0",
+ "ethos-zero",
  "protos",
  "rkyv",
 ]
@@ -342,8 +332,8 @@ dependencies = [
 
 [[package]]
 name = "harness-nexus-library"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/harness-nexus-library?rev=a71ae5294b05a7ff846f88af7024fae52c15b483#a71ae5294b05a7ff846f88af7024fae52c15b483"
+version = "0.3.1"
+source = "git+https://github.com/LiGoldragon/harness-nexus-library?rev=0354a2e4de18d9833d9daceec87fdf72e43cd46b#0354a2e4de18d9833d9daceec87fdf72e43cd46b"
 dependencies = [
  "datom-codec",
  "flow-ethos",
@@ -481,8 +471,8 @@ dependencies = [
 
 [[package]]
 name = "meta-signal-codex-harness-nexus"
-version = "0.4.1"
-source = "git+https://github.com/LiGoldragon/meta-signal-codex-harness-nexus?rev=ef2a5bcaf2b93fa02ea6a70920cc81626d9c746e#ef2a5bcaf2b93fa02ea6a70920cc81626d9c746e"
+version = "0.6.0"
+source = "git+https://github.com/LiGoldragon/meta-signal-codex-harness-nexus?rev=063bf5ce57aff880db50e22ca0c6b9097c6273dc#063bf5ce57aff880db50e22ca0c6b9097c6273dc"
 dependencies = [
  "datom-codec",
  "harness-nexus-library",
@@ -525,11 +515,13 @@ dependencies = [
 
 [[package]]
 name = "nexus"
-version = "0.9.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=d020a62#d020a62d9258c9d8682faedf77252d8778ed0857"
+version = "0.14.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
 dependencies = [
- "ethos-zero 30.0.0",
+ "datom-codec",
+ "ethos-zero",
  "futures-util",
+ "protos",
  "rkyv",
  "signal",
  "thiserror",
@@ -538,8 +530,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-exchange"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=a4bc0113c10c34ec9d92cde2d650eca9324144db#a4bc0113c10c34ec9d92cde2d650eca9324144db"
+version = "0.8.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
 dependencies = [
  "datom-codec",
  "protos",
@@ -550,8 +542,8 @@ dependencies = [
 
 [[package]]
 name = "nexus-querying"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=a4bc0113c10c34ec9d92cde2d650eca9324144db#a4bc0113c10c34ec9d92cde2d650eca9324144db"
+version = "0.8.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
 dependencies = [
  "nexus-exchange",
  "rkyv",
@@ -560,12 +552,13 @@ dependencies = [
 
 [[package]]
 name = "nexus-serving"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/nexus?rev=a4bc0113c10c34ec9d92cde2d650eca9324144db#a4bc0113c10c34ec9d92cde2d650eca9324144db"
+version = "0.9.0"
+source = "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#b2f872e57ee40cce5c94c30b157fb161fff2140c"
 dependencies = [
  "futures-channel",
  "futures-util",
  "mio",
+ "nexus",
  "nexus-exchange",
  "rkyv",
  "signal",
@@ -646,8 +639,8 @@ dependencies = [
 
 [[package]]
 name = "protos"
-version = "0.33.0"
-source = "git+https://github.com/LiGoldragon/protos?rev=c93b598#c93b598025984f8a73e70aa18b8e8a6fdfdfdfd8"
+version = "0.37.0"
+source = "git+https://github.com/LiGoldragon/protos?rev=e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3#e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3"
 dependencies = [
  "rkyv",
 ]
@@ -754,7 +747,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -822,11 +815,11 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "signal"
-version = "11.2.0"
-source = "git+https://github.com/LiGoldragon/signal?rev=4f5cbb9#4f5cbb9322ecae7a8821439179e778d495d7804a"
+version = "13.0.0"
+source = "git+https://github.com/LiGoldragon/signal?rev=5864ab82392be20e01708a01c92c2e3638c49461#5864ab82392be20e01708a01c92c2e3638c49461"
 dependencies = [
  "datom-codec",
- "ethos-zero 22.0.0",
+ "ethos-zero",
  "futures-core",
  "protos",
  "rkyv",
@@ -835,13 +828,13 @@ dependencies = [
 
 [[package]]
 name = "signal-codex-harness-nexus"
-version = "0.5.0"
-source = "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=3ac620dc4e2fdf2220b61e486e43d32c2fc0a807#3ac620dc4e2fdf2220b61e486e43d32c2fc0a807"
+version = "0.7.0"
+source = "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=aad47db1e15fea4c3182cbb23721fa7065940c29#aad47db1e15fea4c3182cbb23721fa7065940c29"
 dependencies = [
  "datom-codec",
  "flow-ethos",
  "harness-nexus-library",
- "nexus-exchange",
+ "nexus",
  "protos",
  "rkyv",
  "signal",
@@ -885,7 +878,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -920,7 +913,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1007,8 +1000,8 @@ dependencies = [
 
 [[package]]
 name = "translator"
-version = "0.5.2"
-source = "git+https://github.com/LiGoldragon/translator?rev=29601a3#29601a3485bf8b726e7a2da7b3fa73a8a8bce58d"
+version = "0.9.0"
+source = "git+https://github.com/LiGoldragon/translator?rev=6b01be2eb78e46729713402af86c01f79ad037b5#6b01be2eb78e46729713402af86c01f79ad037b5"
 dependencies = [
  "datom-codec",
  "libc",
@@ -1021,8 +1014,8 @@ dependencies = [
 
 [[package]]
 name = "translator-client"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/translator?rev=2739d586e1455a001661fc85a8a61b6219aa99df#2739d586e1455a001661fc85a8a61b6219aa99df"
+version = "0.6.0"
+source = "git+https://github.com/LiGoldragon/translator?rev=ac9fc9bfb73a2e281adb31ab563632f7391068d7#ac9fc9bfb73a2e281adb31ab563632f7391068d7"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -1034,8 +1027,8 @@ dependencies = [
 
 [[package]]
 name = "translator-serving"
-version = "0.3.0"
-source = "git+https://github.com/LiGoldragon/translator?rev=2739d586e1455a001661fc85a8a61b6219aa99df#2739d586e1455a001661fc85a8a61b6219aa99df"
+version = "0.8.0"
+source = "git+https://github.com/LiGoldragon/translator?rev=ac9fc9bfb73a2e281adb31ab563632f7391068d7#ac9fc9bfb73a2e281adb31ab563632f7391068d7"
 dependencies = [
  "datom-codec",
  "nexus-exchange",
@@ -1133,7 +1126,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
