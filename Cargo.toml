@@ -1,6 +1,6 @@
 [package]
 name = "codex-harness-nexus-tests"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -10,10 +10,10 @@ publish = false
 [dependencies]
 harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "0354a2e4de18d9833d9daceec87fdf72e43cd46b", default-features = false }
 flow = { package = "flow-ethos", git = "https://github.com/LiGoldragon/flow", rev = "58d9a7aef57b064bfa62de4a36730e0ea57de3dd", default-features = false }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "2c55933130debfb90bec73e67dadd356c346a4c7" }
-codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "2c55933130debfb90bec73e67dadd356c346a4c7", features = ["text"] }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "66b60d80898b58bc1ad7b49c031f7ba787810bbd" }
+codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "66b60d80898b58bc1ad7b49c031f7ba787810bbd", features = ["text"] }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "5864ab82392be20e01708a01c92c2e3638c49461", default-features = false }
-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/signal-codex-harness-nexus", rev = "aad47db1e15fea4c3182cbb23721fa7065940c29", default-features = false, features = ["datom"] }
+signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/signal-codex-harness-nexus", rev = "bf532117de2a22e32546c53473522001724e0c9a", default-features = false, features = ["datom"] }
 meta-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/meta-signal-codex-harness-nexus", rev = "063bf5ce57aff880db50e22ca0c6b9097c6273dc", default-features = false, features = ["datom"] }
 nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "b2f872e57ee40cce5c94c30b157fb161fff2140c", default-features = false }
 nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "b2f872e57ee40cce5c94c30b157fb161fff2140c", default-features = false }

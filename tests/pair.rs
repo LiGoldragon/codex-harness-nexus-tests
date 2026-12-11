@@ -551,23 +551,39 @@ fn the_public_socket_opens_only_once_the_configuration_is_ready() {
     pair.end(Member::Nexus);
 }
 
+/// Why a direct subscription stops being followed: its first answer came,
+/// or the exchange failed before it.
+#[derive(Debug)]
+enum FirstAnswer {
+    Read(Output),
+    Failed(ExchangeError),
+}
+
+impl From<ExchangeError> for FirstAnswer {
+    fn from(error: ExchangeError) -> Self {
+        Self::Failed(error)
+    }
+}
+
 #[test]
-fn a_caller_that_is_not_the_paired_translator_is_refused_unbound() {
+fn a_caller_that_dials_the_public_socket_itself_is_answered_as_the_translator_is() {
     let pair = Pair::started();
     pair.configured();
     // This process is not the paired translator: it dials the public socket
-    // itself, greets it and asks, and is answered once, typed, then the
-    // exchange ends.
-    let stream = UnixStream::connect(pair.sockets().public).expect("the public socket is dialed");
-    let mut direct = QueryingConnection::<Input, Output>::greeted(
-        stream,
-        Patience::Progress(DEADLINE),
-        FrameCapacity::from(1 << 20),
-    )
-    .expect("the contract is greeted");
-    direct.open(session_start()).expect("the report is sent");
+    // itself and greets it. The Nexus keeps nobody out, so its report is
+    // admitted and answered once, then the exchange ends.
+    let dialed = || {
+        QueryingConnection::<Input, Output>::greeted(
+            UnixStream::connect(pair.sockets().public).expect("the public socket is dialed"),
+            Patience::Progress(DEADLINE),
+            FrameCapacity::from(1 << 20),
+        )
+        .expect("the contract is greeted")
+    };
+    let mut reporting = dialed();
+    reporting.open(session_start()).expect("the report is sent");
     let mut answers = vec![];
-    direct
+    reporting
         .follow::<ExchangeError>(|answer| {
             answers.push(answer);
             Ok(())
@@ -575,14 +591,24 @@ fn a_caller_that_is_not_the_paired_translator_is_refused_unbound() {
         .expect("the exchange ends once answered");
     assert_eq!(
         answers,
-        vec![Output::ReportRefused(ReportFailure::UnboundPeer)],
-        "a direct caller's report is refused, and it is told why"
+        vec![Output::Reported],
+        "a direct caller's report is admitted"
     );
-    assert_eq!(
-        pair.ask(session_start()),
-        Ok(Output::Reported),
-        "the paired translator still reports"
-    );
+    // Its subscription is carried too, and opens on the session its own
+    // report started.
+    let mut subscribing = dialed();
+    subscribing
+        .open(Input::Subscribe)
+        .expect("the subscription is asked");
+    match subscribing.follow(|answer| Err(FirstAnswer::Read(answer))) {
+        Err(FirstAnswer::Read(answer)) => assert_eq!(
+            answer,
+            Output::Subscribed(Frame::Opened(Observations(vec![dry()]))),
+            "a direct caller's subscription opens on the session it reported"
+        ),
+        Err(FirstAnswer::Failed(error)) => panic!("the direct subscription failed: {error:?}"),
+        Ok(()) => panic!("the direct subscription ended before it opened"),
+    }
     pair.end(Member::Nexus);
 }
 

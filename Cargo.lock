@@ -92,8 +92,8 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "codex-harness-nexus"
-version = "0.6.2"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=2c55933130debfb90bec73e67dadd356c346a4c7#2c55933130debfb90bec73e67dadd356c346a4c7"
+version = "0.6.3"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=66b60d80898b58bc1ad7b49c031f7ba787810bbd#66b60d80898b58bc1ad7b49c031f7ba787810bbd"
 dependencies = [
  "datom-codec",
  "flow-ethos",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-nexus-tests"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "codex-harness-nexus",
  "codex-harness-translator",
@@ -142,8 +142,8 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-translator"
-version = "0.6.2"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=2c55933130debfb90bec73e67dadd356c346a4c7#2c55933130debfb90bec73e67dadd356c346a4c7"
+version = "0.6.3"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=66b60d80898b58bc1ad7b49c031f7ba787810bbd#66b60d80898b58bc1ad7b49c031f7ba787810bbd"
 dependencies = [
  "codex-harness-nexus",
  "datom-codec",
@@ -208,7 +208,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -747,7 +747,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -828,8 +828,8 @@ dependencies = [
 
 [[package]]
 name = "signal-codex-harness-nexus"
-version = "0.7.0"
-source = "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=aad47db1e15fea4c3182cbb23721fa7065940c29#aad47db1e15fea4c3182cbb23721fa7065940c29"
+version = "0.8.0"
+source = "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=bf532117de2a22e32546c53473522001724e0c9a#bf532117de2a22e32546c53473522001724e0c9a"
 dependencies = [
  "datom-codec",
  "flow-ethos",
@@ -878,7 +878,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -913,7 +913,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1126,7 +1126,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

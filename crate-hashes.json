@@ -1,6 +1,6 @@
 {
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=2c55933130debfb90bec73e67dadd356c346a4c7#0.6.2": "18aw0wgfi5y6y5bansd572lc37wc4f9dr70xdi0nizvy5x2bgds9",
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=2c55933130debfb90bec73e67dadd356c346a4c7#codex-harness-translator@0.6.2": "18aw0wgfi5y6y5bansd572lc37wc4f9dr70xdi0nizvy5x2bgds9",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=66b60d80898b58bc1ad7b49c031f7ba787810bbd#0.6.3": "0bw9vy3gn6fq28pwgvh1kycgpjnqv614m9pp62z715msz5zk5j7m",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=66b60d80898b58bc1ad7b49c031f7ba787810bbd#codex-harness-translator@0.6.3": "0bw9vy3gn6fq28pwgvh1kycgpjnqv614m9pp62z715msz5zk5j7m",
   "git+https://github.com/LiGoldragon/datom-codec?rev=740e59ca7f30ab6faa675537d896fb9a38f46d1c#0.40.0": "1xp81lq04127p3a145b72g7k43c6j90rwykcnjd7hqn5xypscfga",
   "git+https://github.com/LiGoldragon/datom-codec?rev=740e59ca7f30ab6faa675537d896fb9a38f46d1c#datom-codec-derive@0.35.0": "1xp81lq04127p3a145b72g7k43c6j90rwykcnjd7hqn5xypscfga",
   "git+https://github.com/LiGoldragon/ethos-zero?rev=e6081fccf52a60b8facd8f66b79f733f5e093689#36.0.0": "1y2d0jm5gmblnh9k1r2bpbz2fkjimd47vyk781npwv2gzrd9yd60",
@@ -14,7 +14,7 @@
   "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#nexus-querying@0.8.0": "16krva3r06k9zylclcc6my343y6i6252flidyg7441pi564hzf70",
   "git+https://github.com/LiGoldragon/nexus?rev=b2f872e57ee40cce5c94c30b157fb161fff2140c#nexus-serving@0.9.0": "16krva3r06k9zylclcc6my343y6i6252flidyg7441pi564hzf70",
   "git+https://github.com/LiGoldragon/protos?rev=e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3#0.37.0": "0cdzr3dnm2d98scy3ycqqaschagxfh50gdzjn7yb6wvm4nldg2y0",
-  "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=aad47db1e15fea4c3182cbb23721fa7065940c29#0.7.0": "057yys6hbzgmj9ixxhx2k6mkvm3ljrfq93rqk901g36z9859i3zh",
+  "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=bf532117de2a22e32546c53473522001724e0c9a#0.8.0": "0kwjsxbjai775ggyhk3v5s8dkkjkhx9xl97dg68vcm9qhszy09bp",
   "git+https://github.com/LiGoldragon/signal-sema.git?rev=4f3a24e6677ab9d200672851016c4c760c1e36e8#signal-sema@0.2.0": "0q6pgw0ymn5ylqlcnqldn7pf1dpv43vi07vqwf7lj5wd04bm3qac",
   "git+https://github.com/LiGoldragon/signal?rev=5864ab82392be20e01708a01c92c2e3638c49461#13.0.0": "0l62da43mmlclav0r9kwhbiy3kxxz1qx2hy3wn88v409s6381h8g",
   "git+https://github.com/LiGoldragon/translator?rev=6b01be2eb78e46729713402af86c01f79ad037b5#0.9.0": "18bdlj2n4wy8p4frvrq1g4vp68gf5fmlb68nhnvxcqxr5vx0bwij",
