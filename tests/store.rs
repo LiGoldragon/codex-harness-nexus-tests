@@ -8,8 +8,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use codex_harness_nexus::{
-    Familial as _, MalformedRecord, Opening as _, Remembering as _, Rollout, SessionRecord, Store,
-    StoredConfiguration, StoredHooks, Watch,
+    Familial as _, InstalledHomes, MalformedRecord, Opening as _, Remembering as _, Rollout,
+    SessionRecord, Store, StoredConfiguration, StoredHooks, Watch,
 };
 use flow::FlowId;
 use harness::{
@@ -146,7 +146,7 @@ fn a_store_written_by_the_0_6_1_build_holds_no_hook_in_this_build() {
                 codex_homes_option: None,
                 codex_executable_option: None,
             },
-            installed_hooks_option: None,
+            installed_homes: InstalledHomes(vec![]),
             installations: Installations(vec![]),
         }
     );

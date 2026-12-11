@@ -30,7 +30,7 @@ use codex_harness_nexus::CodexHarness;
 use flow::FlowId;
 use harness::{Event, FilePath, Flow, Observed, State, Tokens};
 use meta_signal_codex_harness_nexus as meta;
-use nexus_exchange::{ExchangeError, MemoryPlacing as _, SocketPaths};
+use nexus_exchange::{ExchangeError, MemoryPlacing as _, Named as _, SocketPaths};
 use nexus_querying::{ExchangeFollowing as _, Patience, Querying as _, QueryingConnection};
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::Pid;
@@ -594,7 +594,10 @@ fn the_public_socket_opens_only_once_the_configuration_is_ready() {
     assert!(!sockets.public.exists(), "not ready before {last:?}");
     // The daemon has answered, so it has opened its Memory.
     assert!(
-        pair.scratch.place().memory_path::<CodexHarness>().exists(),
+        pair.scratch
+            .place()
+            .memory_path(CodexHarness::name())
+            .exists(),
         "the Memory is named after the Nexus, in the place's state"
     );
     assert_eq!(
@@ -1562,10 +1565,16 @@ impl Installing for Installed {
     }
 }
 
+/// Asserts the hook at `session_start:0:0` is the foreign one, trusted, under
+/// the hash it had when it was trusted.
+fn foreign_is_trusted(home: &CodexHome, hash: &str) {
+    foreign_is_trusted_at(home, "session_start:0:0", hash);
+}
+
 /// Asserts the hook at `place` is the foreign one, trusted, under the hash
 /// it had when it was trusted.
-fn foreign_is_trusted(home: &CodexHome, hash: &str) {
-    let foreign = home.hook("session_start:0:0");
+fn foreign_is_trusted_at(home: &CodexHome, place: &str, hash: &str) {
+    let foreign = home.hook(place);
     assert_eq!(foreign.command, FOREIGN);
     assert_eq!(
         foreign.trust_status, "trusted",
@@ -1573,7 +1582,7 @@ fn foreign_is_trusted(home: &CodexHome, hash: &str) {
     );
     assert_eq!(foreign.current_hash, hash);
     assert_eq!(
-        home.trusted_hash(&home.key("session_start:0:0")).as_deref(),
+        home.trusted_hash(&home.key(place)).as_deref(),
         Some(hash),
         "the foreign hook keeps its trust in config.toml"
     );
@@ -1821,6 +1830,217 @@ fn a_hooks_json_that_is_not_json_is_left_unmerged_and_unchanged() {
     assert!(
         !home.path.join("hooks.json.next").exists(),
         "no staged file is left"
+    );
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn ours_placed_before_a_trusted_foreign_handler_is_left_in_place_when_it_is_removed() {
+    let pair = Pair::started();
+    pair.configured();
+    let home = CodexHome::made(&pair.scratch, "codex-home");
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    // One group holding ours first and the foreign handler after it.
+    let mixed = json!({ "hooks": { "SessionStart": [
+        { "hooks": [
+            { "type": "command", "command": client },
+            { "type": "command", "command": FOREIGN },
+        ] }
+    ] } });
+    fs::write(home.hooks_json(), mixed.to_string()).expect("the mixed hooks.json");
+    home.trust_all();
+    let foreign = home.hook("session_start:0:1");
+    assert_eq!(
+        (foreign.command.as_str(), foreign.trust_status.as_str()),
+        (FOREIGN, "trusted"),
+        "the foreign handler is trusted before the Nexus installs"
+    );
+    for set in hook_settings(&["SessionStart"], &client, &codex_executable(), &[&home]) {
+        pair.set(set);
+    }
+    assert_eq!(
+        pair.installations(),
+        installation_of(&home, meta::Installation::Installed)
+    );
+    ours_is_trusted(&home, "session_start:0:0", &client);
+    let before = fs::read(home.hooks_json()).expect("hooks.json is there");
+    pair.set(meta::Set::RemoveHook(meta::HookName("SessionStart".into())));
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path,
+            installation: meta::Installation::Unmerged(diagnostic),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the home is unmerged: {installations:?}");
+    };
+    assert_eq!(*file_path, home.file_path());
+    assert!(
+        diagnostic.0.contains("SessionStart") && diagnostic.0.contains("group 0"),
+        "the installation names the event and the group: {diagnostic:?}"
+    );
+    assert_eq!(
+        fs::read(home.hooks_json()).expect("hooks.json is still there"),
+        before,
+        "hooks.json is byte for byte unchanged"
+    );
+    foreign_is_trusted_at(&home, "session_start:0:1", &foreign.current_hash);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_hook_name_codex_does_not_list_leaves_the_install_untrusted_and_the_listed_hooks_trusted() {
+    let pair = Pair::started();
+    pair.configured();
+    let home = CodexHome::made(&pair.scratch, "codex-home");
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    for set in hook_settings(
+        &["SessionStart", "AuditUnknownEvent"],
+        &client,
+        &codex_executable(),
+        &[&home],
+    ) {
+        pair.set(set);
+    }
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path,
+            installation: meta::Installation::Untrusted(diagnostic),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the home is installed untrusted: {installations:?}");
+    };
+    assert_eq!(*file_path, home.file_path());
+    assert!(
+        diagnostic.0.contains("AuditUnknownEvent"),
+        "the installation names the hook Codex does not list: {diagnostic:?}"
+    );
+    ours_is_trusted(&home, "session_start:0:0", &client);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_removal_while_the_codex_executable_is_missing_is_untrusted_and_a_retry_clears_the_old_trust() {
+    let Installed { pair, home, client } = Installed::made();
+    let foreign_hash = home.hook("session_start:0:0").current_hash;
+    let removed = home.key("session_start:1:0");
+    assert!(
+        home.trusted_hash(&removed).is_some(),
+        "our SessionStart is trusted before it is removed"
+    );
+    let missing = pair.scratch.text("no-codex/bin/codex");
+    pair.set(meta::Set::CodexExecutable(meta::CodexExecutable(missing)));
+    pair.set(meta::Set::RemoveHook(meta::HookName("SessionStart".into())));
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path,
+            installation: meta::Installation::Untrusted(diagnostic),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the home is installed untrusted: {installations:?}");
+    };
+    assert_eq!(*file_path, home.file_path());
+    assert!(!diagnostic.0.is_empty(), "the installation says why");
+    assert!(
+        home.trusted_hash(&removed).is_some(),
+        "the removed hook's trust stays while Codex cannot be asked"
+    );
+    pair.set(meta::Set::CodexExecutable(meta::CodexExecutable(
+        codex_executable(),
+    )));
+    assert_eq!(
+        pair.installations(),
+        installation_of(&home, meta::Installation::Installed)
+    );
+    assert_eq!(
+        home.trusted_hash(&removed),
+        None,
+        "our SessionStart's old key leaves config.toml on the retry"
+    );
+    foreign_is_trusted(&home, &foreign_hash);
+    ours_is_trusted(&home, "post_tool_use:0:0", &client);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_home_dropped_after_another_was_broken_loses_its_hooks_and_trust_when_the_other_is_fixed() {
+    let pair = Pair::started();
+    pair.configured();
+    let first = CodexHome::made(&pair.scratch, "codex-home-a");
+    let second = CodexHome::made(&pair.scratch, "codex-home-b");
+    fs::write(second.hooks_json(), "{").expect("the broken hooks.json");
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    for set in hook_settings(
+        &["SessionStart"],
+        &client,
+        &codex_executable(),
+        &[&first, &second],
+    ) {
+        pair.set(set);
+    }
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path: first_path,
+            installation: meta::Installation::Installed,
+        },
+        meta::HomeInstallation {
+            file_path: second_path,
+            installation: meta::Installation::Unmerged(_),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the first home is installed and the second unmerged: {installations:?}");
+    };
+    assert_eq!(
+        (first_path, second_path),
+        (&first.file_path(), &second.file_path())
+    );
+    let key = first.key("session_start:0:0");
+    ours_is_trusted(&first, "session_start:0:0", &client);
+
+    fs::write(second.hooks_json(), "{}").expect("the mended hooks.json");
+    pair.set(meta::Set::CodexHomes(meta::CodexHomes(vec![
+        second.file_path(),
+    ])));
+    assert_eq!(
+        pair.installations(),
+        vec![
+            meta::HomeInstallation {
+                file_path: second.file_path(),
+                installation: meta::Installation::Installed,
+            },
+            meta::HomeInstallation {
+                file_path: first.file_path(),
+                installation: meta::Installation::Installed,
+            },
+        ],
+        "the wanted home, then the home dropped"
+    );
+    ours_is_trusted(&second, "session_start:0:0", &client);
+    assert!(
+        !first.hooks_json_value().to_string().contains(&client),
+        "the dropped home's hooks.json holds no hook of ours"
+    );
+    assert_eq!(
+        first.trusted_hash(&key),
+        None,
+        "the dropped home's trust is gone from config.toml"
+    );
+    assert!(
+        first.listed().is_empty(),
+        "Codex lists no hook in the dropped home"
     );
     pair.end(Member::Nexus);
 }
