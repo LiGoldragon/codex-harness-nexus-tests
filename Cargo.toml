@@ -1,6 +1,6 @@
 [package]
 name = "codex-harness-nexus-tests"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -10,8 +10,8 @@ publish = false
 [dependencies]
 harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "0354a2e4de18d9833d9daceec87fdf72e43cd46b", default-features = false }
 flow = { package = "flow-ethos", git = "https://github.com/LiGoldragon/flow", rev = "58d9a7aef57b064bfa62de4a36730e0ea57de3dd", default-features = false }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "a66eae65e3f6f1aa5bde222518a9b08990d6ad11" }
-codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "a66eae65e3f6f1aa5bde222518a9b08990d6ad11", features = ["text"] }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "4d89920a267caa5f1765fc84197d094debb5977f" }
+codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "4d89920a267caa5f1765fc84197d094debb5977f", features = ["text"] }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "5864ab82392be20e01708a01c92c2e3638c49461", default-features = false }
 signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/signal-codex-harness-nexus", rev = "bf532117de2a22e32546c53473522001724e0c9a", default-features = false, features = ["datom"] }
 meta-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/meta-signal-codex-harness-nexus", rev = "063bf5ce57aff880db50e22ca0c6b9097c6273dc", default-features = false, features = ["datom"] }
@@ -28,6 +28,7 @@ tokio = { version = "1.53.1", default-features = false, features = ["io-util", "
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "async-await-macro", "channel", "io", "sink"] }
 tempfile = "3"
 serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
 
 [lints.rust]
 unsafe_code = "forbid"

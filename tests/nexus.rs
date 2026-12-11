@@ -12,7 +12,7 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use codex_harness_nexus::emission::{
-    ClaimIdentity_Data, Emittable as _, IdentityClaim_Data, RolloutFinding_Data,
+    ClaimIdentity_Data, Emittable as _, FindRollout_Data, IdentityClaim_Data, RolloutFinding_Data,
     RolloutIdentity_Data, RolloutReading_Data,
 };
 use codex_harness_nexus::{
@@ -102,7 +102,7 @@ impl Made for HarnessNexus<InProcessTranslator> {
 /// the translator directly, and is never unobserved.
 struct InProcessTranslator(CodexHarnessTranslator);
 
-impl Carried<InProcessTranslator> for SessionId {
+impl Carried<InProcessTranslator> for FindRollout_Data {
     fn carried(&self, translator: &InProcessTranslator) -> Result<RolloutFinding_Data, Unobserved> {
         Ok(self.emit(&translator.0))
     }

@@ -505,6 +505,27 @@ fn ended_silently(hooked: &ProcessOutput, payload: &str) {
     );
 }
 
+/// A thread database as Codex keeps one, synthetic: its `threads` table with
+/// the two columns the translator reads, holding each thread's id and the
+/// rollout it writes.
+fn thread_database(path: &Path, threads: &[(&str, &Path)]) {
+    let database = rusqlite::Connection::open(path).expect("a thread database");
+    database
+        .execute(
+            "CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT NOT NULL)",
+            [],
+        )
+        .expect("its threads table");
+    for (id, rollout) in threads {
+        database
+            .execute(
+                "INSERT INTO threads (id, rollout_path) VALUES (?1, ?2)",
+                rusqlite::params![id, rollout.to_string_lossy().into_owned()],
+            )
+            .expect("a thread");
+    }
+}
+
 /// The session as it starts, before its rollout is read.
 fn dry() -> Observed {
     Observed {
@@ -857,6 +878,55 @@ fn a_rollout_in_a_sessions_directory_is_discovered_folded_and_shown() {
         "a new subscriber is shown the folded session"
     );
     drop(shown);
+    drop(subscription);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_session_start_naming_no_rollout_follows_the_rollout_its_thread_database_names() {
+    let pair = Pair::started();
+    pair.configured();
+    let name = format!("rollout-{SESSION}.jsonl");
+    let rollout = pair.scratch.path("sessions").join(&name);
+    // The databases are asked in the order they are set: one not there, one
+    // that does not hold the thread, then the one that names its rollout.
+    let absent = pair.scratch.path("absent.sqlite");
+    let other = pair.scratch.path("other.sqlite");
+    let holding = pair.scratch.path("state.sqlite");
+    thread_database(
+        &other,
+        &[(
+            "01a1e4cb-0000-7000-8000-000000000000",
+            &pair.scratch.path("sessions").join("rollout-other.jsonl"),
+        )],
+    );
+    thread_database(&holding, &[(SESSION, &rollout)]);
+    let databases = meta::Set::ThreadDatabases(meta::ThreadDatabases(
+        [&absent, &other, &holding]
+            .into_iter()
+            .map(|path| FilePath(path.to_string_lossy().into_owned()))
+            .collect(),
+    ));
+    assert_eq!(
+        pair.meta(meta::Input::Configure(databases.clone())),
+        meta::Output::Configured(databases)
+    );
+    assert_eq!(pair.ask(session_start()), Ok(Output::Reported));
+    let subscription = pair.subscribe();
+    assert_eq!(
+        subscription.next(),
+        Output::Subscribed(Frame::Opened(Observations(vec![dry()])))
+    );
+    // The rollout holds no session_meta row, so it cannot be found by its
+    // first row: only the database names it.
+    pair.scratch
+        .placed(&name, &[TASK_STARTED, TOKEN_COUNT, TASK_COMPLETE]);
+    let transitions = subscription.turn();
+    assert_eq!(
+        transitions.first(),
+        Some(&(Event::PromptSubmitted, State::Flowing(Flow::Working))),
+        "the rollout the database names is read from its start: {transitions:?}"
+    );
     drop(subscription);
     pair.end(Member::Nexus);
 }
