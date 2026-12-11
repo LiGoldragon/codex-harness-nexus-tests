@@ -7,7 +7,10 @@
 //! the shared client names, `nexus/codex-harness.datom` under the scratch
 //! configuration home. The package is the one the `CODEX_HARNESS_NEXUS`
 //! variable names; its `bin` holds `codex-harness-pair`, both CLIs and the
-//! hook client.
+//! hook client. The hook installation tests also run the real Codex, the
+//! executable the `CODEX_EXECUTABLE` variable names, as a client of its own
+//! app server beside the pair, to put a foreign hook's trust in a scratch
+//! Codex home and to read back what the pair installed there.
 //!
 //! Every wait is on an event: a socket appearing, an answer, a process
 //! ending. Each has a deadline, past which the test fails. A subscription,
@@ -19,7 +22,7 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output as ProcessOutput, Stdio};
+use std::process::{Child, ChildStdin, Command, Output as ProcessOutput, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
@@ -32,6 +35,7 @@ use nexus_querying::{ExchangeFollowing as _, Patience, Querying as _, QueryingCo
 use nix::sys::signal::{Signal as ProcessSignal, kill};
 use nix::unistd::Pid;
 use notify::{RecursiveMode, Watcher as _};
+use serde_json::{Value, json};
 use shared_translator::{Place, PlaceName, Runtime, State as PlaceState};
 use signal::{Frame, FrameCapacity};
 use signal_codex_harness_nexus::{
@@ -45,6 +49,9 @@ use translator_serving::{Budgeting as _, ValidTextBudget};
 
 /// The variable naming the package the pair is started from.
 const PACKAGE: &str = "CODEX_HARNESS_NEXUS";
+/// The variable naming the Codex executable whose app server the hook tests
+/// speak to, and which the pair is given to install hooks through.
+const CODEX: &str = "CODEX_EXECUTABLE";
 /// The name of the scratch place, as the CLIs' configuration names it.
 const PLACE_NAME: &str = "alpha";
 /// The longest any one event is waited for.
@@ -1206,4 +1213,614 @@ fn a_cli_with_no_configuration_file_is_refused_missing_and_sends_nothing() {
             "{executable} names the file it found missing: {refusal}"
         );
     }
+}
+
+/// The absolute path of the Codex executable the tests run.
+fn codex_executable() -> String {
+    std::env::var(CODEX).unwrap_or_else(|_| panic!("{CODEX} names the Codex executable"))
+}
+
+/// A hook as Codex's app server lists it.
+#[derive(Clone, Debug)]
+struct ListedHook {
+    key: String,
+    command: String,
+    current_hash: String,
+    trust_status: String,
+}
+
+/// Codex's app server for one scratch home, spoken to as the pair's
+/// translator speaks to it: one JSON a line, no `jsonrpc` field, the
+/// handshake `initialize` then `initialized`. It ends when it is dropped.
+struct AppServer {
+    child: Child,
+    input: ChildStdin,
+    lines: Receiver<String>,
+    last_id: i64,
+}
+
+trait AppServing: Sized {
+    /// Starts the server on `home` and completes the handshake.
+    fn started(home: &Path, private_home: &Path) -> Self;
+    fn sent(&mut self, message: &Value);
+    /// The result of one request; the notifications the server sends, which
+    /// have no id, are passed over.
+    fn requested(&mut self, method: &str, params: Value) -> Value;
+    /// The hooks listed for `home`.
+    fn hooks(&mut self, home: &Path) -> Vec<ListedHook>;
+    /// Trusts each hook at the hash it has now, in one `config/batchWrite`.
+    fn trusts(&mut self, hooks: &[ListedHook]);
+}
+
+impl AppServing for AppServer {
+    fn started(home: &Path, private_home: &Path) -> Self {
+        let mut child = Command::new(codex_executable())
+            .arg("app-server")
+            .env("CODEX_HOME", home)
+            .env("HOME", private_home)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the app server starts");
+        let input = child.stdin.take().expect("the app server's input");
+        let stdout = child.stdout.take().expect("the app server's output");
+        let (read, lines) = channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                let Ok(line) = line else { return };
+                if read.send(line).is_err() {
+                    return;
+                }
+            }
+        });
+        let mut server = Self {
+            child,
+            input,
+            lines,
+            last_id: 0,
+        };
+        server.requested(
+            "initialize",
+            json!({ "clientInfo": { "name": "codex-harness-nexus-tests", "version": "0.2.0" } }),
+        );
+        server.sent(&json!({ "method": "initialized" }));
+        server
+    }
+
+    fn sent(&mut self, message: &Value) {
+        writeln!(self.input, "{message}").expect("a message is written to the app server");
+        self.input
+            .flush()
+            .expect("the app server's input is flushed");
+    }
+
+    fn requested(&mut self, method: &str, params: Value) -> Value {
+        self.last_id += 1;
+        let id = self.last_id;
+        self.sent(&json!({ "id": id, "method": method, "params": params }));
+        loop {
+            let line = self
+                .lines
+                .recv_timeout(DEADLINE)
+                .unwrap_or_else(|_| panic!("the app server answers {method}"));
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if message.get("method").is_some() || message.get("id") != Some(&json!(id)) {
+                continue;
+            }
+            assert!(
+                message.get("error").is_none(),
+                "{method} is answered with a result: {message}"
+            );
+            return message["result"].clone();
+        }
+    }
+
+    fn hooks(&mut self, home: &Path) -> Vec<ListedHook> {
+        let listing = self.requested("hooks/list", json!({ "cwds": [home] }));
+        let field = |hook: &Value, name: &str| {
+            hook[name]
+                .as_str()
+                .unwrap_or_else(|| panic!("a listed hook has {name}: {hook}"))
+                .to_owned()
+        };
+        listing["data"]
+            .as_array()
+            .expect("the listing's data")
+            .iter()
+            .flat_map(|entry| entry["hooks"].as_array().expect("an entry's hooks"))
+            .map(|hook| ListedHook {
+                key: field(hook, "key"),
+                command: field(hook, "command"),
+                current_hash: field(hook, "currentHash"),
+                trust_status: field(hook, "trustStatus"),
+            })
+            .collect()
+    }
+
+    fn trusts(&mut self, hooks: &[ListedHook]) {
+        let trust: serde_json::Map<String, Value> = hooks
+            .iter()
+            .map(|hook| {
+                (
+                    hook.key.clone(),
+                    json!({ "trusted_hash": hook.current_hash }),
+                )
+            })
+            .collect();
+        self.requested(
+            "config/batchWrite",
+            json!({
+                "edits": [{ "keyPath": "hooks.state", "value": trust, "mergeStrategy": "upsert" }],
+                "reloadUserConfig": true,
+            }),
+        );
+    }
+}
+
+impl Drop for AppServer {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// A scratch Codex home: its files, and its hooks as a fresh app server
+/// lists them.
+struct CodexHome {
+    path: PathBuf,
+    private_home: PathBuf,
+}
+
+trait CodexHoming: Sized {
+    fn made(scratch: &Scratch, name: &str) -> Self;
+    fn file_path(&self) -> FilePath;
+    fn hooks_json(&self) -> PathBuf;
+    /// The key Codex holds a hook's trust under: its place in `hooks.json`,
+    /// as `<event_snake>:<group>:<handler>`.
+    fn key(&self, place: &str) -> String;
+    /// The hooks as a fresh app server lists them now.
+    fn listed(&self) -> Vec<ListedHook>;
+    /// The hook at `place`, which must be listed.
+    fn hook(&self, place: &str) -> ListedHook;
+    /// Trusts every hook listed now, as Codex's own interface does.
+    fn trust_all(&self);
+    /// The trusted hash `config.toml` holds for a key; none when it holds
+    /// none, or when there is no `config.toml`.
+    fn trusted_hash(&self, key: &str) -> Option<String>;
+    fn hooks_json_value(&self) -> Value;
+}
+
+impl CodexHoming for CodexHome {
+    fn made(scratch: &Scratch, name: &str) -> Self {
+        let path = scratch.path(name);
+        fs::create_dir_all(&path).expect("a scratch Codex home");
+        Self {
+            path,
+            private_home: scratch.path("home"),
+        }
+    }
+
+    fn file_path(&self) -> FilePath {
+        FilePath(self.path.to_string_lossy().into_owned())
+    }
+
+    fn hooks_json(&self) -> PathBuf {
+        self.path.join("hooks.json")
+    }
+
+    fn key(&self, place: &str) -> String {
+        format!("{}:{place}", self.hooks_json().display())
+    }
+
+    fn listed(&self) -> Vec<ListedHook> {
+        AppServer::started(&self.path, &self.private_home).hooks(&self.path)
+    }
+
+    fn hook(&self, place: &str) -> ListedHook {
+        let key = self.key(place);
+        let listed = self.listed();
+        listed
+            .iter()
+            .find(|hook| hook.key == key)
+            .unwrap_or_else(|| panic!("{key} is listed among {listed:?}"))
+            .clone()
+    }
+
+    fn trust_all(&self) {
+        let mut server = AppServer::started(&self.path, &self.private_home);
+        let listed = server.hooks(&self.path);
+        server.trusts(&listed);
+    }
+
+    fn trusted_hash(&self, key: &str) -> Option<String> {
+        let config = fs::read_to_string(self.path.join("config.toml")).unwrap_or_default();
+        let header = format!("[hooks.state.\"{key}\"]");
+        let mut lines = config.lines();
+        lines.find(|line| line.trim() == header)?;
+        lines
+            .take_while(|line| !line.trim_start().starts_with('['))
+            .find_map(|line| {
+                line.trim()
+                    .strip_prefix("trusted_hash = \"")?
+                    .strip_suffix('"')
+                    .map(str::to_owned)
+            })
+    }
+
+    fn hooks_json_value(&self) -> Value {
+        serde_json::from_slice(&fs::read(self.hooks_json()).expect("hooks.json is there"))
+            .expect("hooks.json holds JSON")
+    }
+}
+
+/// The foreign hook the home holds before the Nexus installs anything.
+const FOREIGN: &str = "/opt/foreign/hook";
+
+/// A hooks.json holding one foreign SessionStart group.
+fn foreign_hooks_json() -> String {
+    json!({ "hooks": { "SessionStart": [
+        { "hooks": [{ "type": "command", "command": FOREIGN }] }
+    ] } })
+    .to_string()
+}
+
+/// The meta settings of a hook install, set in this order; the last of them
+/// makes the Nexus install.
+fn hook_settings(
+    hooks: &[&str],
+    client: &str,
+    executable: &str,
+    homes: &[&CodexHome],
+) -> Vec<meta::Set> {
+    vec![
+        meta::Set::Hooks(meta::Hooks(
+            hooks
+                .iter()
+                .map(|name| meta::HookName((*name).into()))
+                .collect(),
+        )),
+        meta::Set::HookClient(meta::HookClient(client.into())),
+        meta::Set::CodexExecutable(meta::CodexExecutable(executable.into())),
+        meta::Set::CodexHomes(meta::CodexHomes(
+            homes.iter().map(|home| home.file_path()).collect(),
+        )),
+    ]
+}
+
+trait Configuring {
+    /// One setting, checked to be answered as set.
+    fn set(&self, set: meta::Set);
+    /// The installations the configuration's readout shows.
+    fn installations(&self) -> Vec<meta::HomeInstallation>;
+}
+
+impl Configuring for Pair {
+    fn set(&self, set: meta::Set) {
+        assert_eq!(
+            self.meta(meta::Input::Configure(set.clone())),
+            meta::Output::Configured(set)
+        );
+    }
+
+    fn installations(&self) -> Vec<meta::HomeInstallation> {
+        self.readout().installations.0
+    }
+}
+
+/// What a home's installation must be.
+fn installation_of(
+    home: &CodexHome,
+    installation: meta::Installation,
+) -> Vec<meta::HomeInstallation> {
+    vec![meta::HomeInstallation {
+        file_path: home.file_path(),
+        installation,
+    }]
+}
+
+/// A pair, configured, and a Codex home holding a foreign hook that is
+/// trusted, then installed into: SessionStart and PostToolUse of ours, the
+/// pair's own hook client.
+struct Installed {
+    pair: Pair,
+    home: CodexHome,
+    client: String,
+}
+
+trait Installing: Sized {
+    fn made() -> Self;
+}
+
+impl Installing for Installed {
+    fn made() -> Self {
+        let pair = Pair::started();
+        pair.configured();
+        let home = CodexHome::made(&pair.scratch, "codex-home");
+        fs::write(home.hooks_json(), foreign_hooks_json()).expect("the foreign hooks.json");
+        home.trust_all();
+        let foreign = home.hook("session_start:0:0");
+        assert_eq!(
+            (foreign.command.as_str(), foreign.trust_status.as_str()),
+            (FOREIGN, "trusted"),
+            "the foreign hook is trusted before the Nexus installs"
+        );
+        let client = Pair::executable("codex-harness-hook")
+            .to_string_lossy()
+            .into_owned();
+        for set in hook_settings(
+            &["SessionStart", "PostToolUse"],
+            &client,
+            &codex_executable(),
+            &[&home],
+        ) {
+            pair.set(set);
+        }
+        Self { pair, home, client }
+    }
+}
+
+/// Asserts the hook at `place` is the foreign one, trusted, under the hash
+/// it had when it was trusted.
+fn foreign_is_trusted(home: &CodexHome, hash: &str) {
+    let foreign = home.hook("session_start:0:0");
+    assert_eq!(foreign.command, FOREIGN);
+    assert_eq!(
+        foreign.trust_status, "trusted",
+        "the foreign hook stays trusted"
+    );
+    assert_eq!(foreign.current_hash, hash);
+    assert_eq!(
+        home.trusted_hash(&home.key("session_start:0:0")).as_deref(),
+        Some(hash),
+        "the foreign hook keeps its trust in config.toml"
+    );
+}
+
+/// Asserts the hook at `place` is ours, running `client`, and trusted.
+fn ours_is_trusted(home: &CodexHome, place: &str, client: &str) {
+    let ours = home.hook(place);
+    assert_eq!(ours.command, client, "{place} runs the client");
+    assert_eq!(ours.trust_status, "trusted", "{place} is trusted");
+    assert_eq!(
+        home.trusted_hash(&ours.key).as_deref(),
+        Some(ours.current_hash.as_str()),
+        "config.toml holds {place}'s current hash"
+    );
+}
+
+#[test]
+fn hooks_are_installed_beside_a_foreign_hook_and_both_are_trusted() {
+    let pair = Pair::started();
+    pair.configured();
+    let home = CodexHome::made(&pair.scratch, "codex-home");
+    fs::write(home.hooks_json(), foreign_hooks_json()).expect("the foreign hooks.json");
+    home.trust_all();
+    let foreign = home.hook("session_start:0:0");
+    assert_eq!(
+        (foreign.command.as_str(), foreign.trust_status.as_str()),
+        (FOREIGN, "trusted")
+    );
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    let settings = hook_settings(
+        &["SessionStart", "PostToolUse"],
+        &client,
+        &codex_executable(),
+        &[&home],
+    );
+    // The meta subscription is open while the settings are made: each
+    // setting is published as set, and the last, which installs, then the
+    // installations.
+    let subscription = pair.meta_subscribe();
+    let meta::Output::Subscribed(Frame::Opened(opened)) = subscription.next() else {
+        panic!("the meta subscription opens on the readout");
+    };
+    assert_eq!(opened.installations, meta::Installations(vec![]));
+    assert_eq!(
+        opened.hook_configuration,
+        meta::HookConfiguration {
+            hooks: meta::Hooks(vec![]),
+            hook_client_option: None,
+            codex_homes_option: None,
+            codex_executable_option: None,
+        }
+    );
+    for set in settings.clone() {
+        pair.set(set.clone());
+        assert_eq!(
+            subscription.next(),
+            meta::Output::Subscribed(Frame::Changed(meta::ConfigurationChange::Set(set))),
+            "each hook setting reaches the open subscription"
+        );
+    }
+    let installed = meta::Installations(installation_of(&home, meta::Installation::Installed));
+    assert_eq!(
+        subscription.next(),
+        meta::Output::Subscribed(Frame::Changed(meta::ConfigurationChange::Installations(
+            installed.clone()
+        ))),
+        "the installations follow the setting that installed"
+    );
+    drop(subscription);
+
+    let readout = pair.readout();
+    assert_eq!(readout.installations, installed);
+    assert_eq!(
+        readout.hook_configuration,
+        meta::HookConfiguration {
+            hooks: meta::Hooks(vec![
+                meta::HookName("SessionStart".into()),
+                meta::HookName("PostToolUse".into()),
+            ]),
+            hook_client_option: Some(meta::HookClient(client.clone())),
+            codex_homes_option: Some(meta::CodexHomes(vec![home.file_path()])),
+            codex_executable_option: Some(meta::CodexExecutable(codex_executable())),
+        }
+    );
+    ours_is_trusted(&home, "session_start:1:0", &client);
+    ours_is_trusted(&home, "post_tool_use:0:0", &client);
+    foreign_is_trusted(&home, &foreign.current_hash);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn removing_a_hook_takes_ours_out_and_leaves_the_foreign_hook_and_the_others_trusted() {
+    let Installed { pair, home, client } = Installed::made();
+    let foreign_hash = home.hook("session_start:0:0").current_hash;
+    let removed = home.key("session_start:1:0");
+    assert!(
+        home.trusted_hash(&removed).is_some(),
+        "our SessionStart is trusted before it is removed"
+    );
+    pair.set(meta::Set::RemoveHook(meta::HookName("SessionStart".into())));
+    assert_eq!(
+        pair.installations(),
+        installation_of(&home, meta::Installation::Installed)
+    );
+    assert_eq!(
+        home.trusted_hash(&removed),
+        None,
+        "our SessionStart's key leaves config.toml"
+    );
+    assert!(
+        home.listed()
+            .iter()
+            .all(|hook| !(hook.command == client && hook.key.contains(":session_start:"))),
+        "no SessionStart of ours is listed"
+    );
+    foreign_is_trusted(&home, &foreign_hash);
+    ours_is_trusted(&home, "post_tool_use:0:0", &client);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_new_hook_client_replaces_ours_under_the_same_key_and_is_trusted() {
+    let Installed { pair, home, client } = Installed::made();
+    let foreign_hash = home.hook("session_start:0:0").current_hash;
+    let before = home.hook("post_tool_use:0:0");
+    assert_eq!(before.command, client);
+    let other = pair.scratch.text("other/codex-harness-hook");
+    pair.set(meta::Set::HookClient(meta::HookClient(other.clone())));
+    assert_eq!(
+        pair.installations(),
+        installation_of(&home, meta::Installation::Installed)
+    );
+    let after = home.hook("post_tool_use:0:0");
+    assert_eq!(after.key, before.key, "the same key");
+    assert_eq!(
+        after.command, other,
+        "post_tool_use:0:0 runs the new command"
+    );
+    assert_ne!(after.current_hash, before.current_hash);
+    ours_is_trusted(&home, "post_tool_use:0:0", &other);
+    ours_is_trusted(&home, "session_start:1:0", &other);
+    assert!(
+        !home.hooks_json_value().to_string().contains(&client),
+        "the old client is nowhere in hooks.json"
+    );
+    foreign_is_trusted(&home, &foreign_hash);
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_codex_executable_that_is_not_there_leaves_the_merge_untrusted() {
+    let pair = Pair::started();
+    pair.configured();
+    let home = CodexHome::made(&pair.scratch, "codex-home");
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    let missing = pair.scratch.text("no-codex/bin/codex");
+    for set in hook_settings(
+        &["SessionStart", "PostToolUse"],
+        &client,
+        &missing,
+        &[&home],
+    ) {
+        pair.set(set);
+    }
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path,
+            installation: meta::Installation::Untrusted(diagnostic),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the home is installed untrusted: {installations:?}");
+    };
+    assert_eq!(*file_path, home.file_path());
+    assert!(!diagnostic.0.is_empty(), "the installation says why");
+    let ours = |event: &str| {
+        home.hooks_json_value()["hooks"][event]
+            .as_array()
+            .unwrap_or_else(|| panic!("hooks.json holds {event}"))
+            .iter()
+            .flat_map(|group| {
+                group["hooks"]
+                    .as_array()
+                    .expect("a group's handlers")
+                    .clone()
+            })
+            .map(|handler| handler["command"].as_str().expect("a command").to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ours("SessionStart"),
+        vec![client.clone()],
+        "the merge is kept"
+    );
+    assert_eq!(ours("PostToolUse"), vec![client]);
+    assert_eq!(
+        home.trusted_hash(&home.key("session_start:0:0")),
+        None,
+        "nothing is trusted"
+    );
+    pair.end(Member::Nexus);
+}
+
+#[test]
+fn a_hooks_json_that_is_not_json_is_left_unmerged_and_unchanged() {
+    let pair = Pair::started();
+    pair.configured();
+    let home = CodexHome::made(&pair.scratch, "codex-home");
+    let original = b"{ \"hooks\": this is not JSON\n\xff".to_vec();
+    fs::write(home.hooks_json(), &original).expect("the broken hooks.json");
+    let client = Pair::executable("codex-harness-hook")
+        .to_string_lossy()
+        .into_owned();
+    for set in hook_settings(
+        &["SessionStart", "PostToolUse"],
+        &client,
+        &codex_executable(),
+        &[&home],
+    ) {
+        pair.set(set);
+    }
+    let installations = pair.installations();
+    let [
+        meta::HomeInstallation {
+            file_path,
+            installation: meta::Installation::Unmerged(diagnostic),
+        },
+    ] = installations.as_slice()
+    else {
+        panic!("the home is unmerged: {installations:?}");
+    };
+    assert_eq!(*file_path, home.file_path());
+    assert!(!diagnostic.0.is_empty(), "the installation says why");
+    assert_eq!(
+        fs::read(home.hooks_json()).expect("hooks.json is still there"),
+        original,
+        "hooks.json is byte for byte unchanged"
+    );
+    assert!(
+        !home.path.join("hooks.json.next").exists(),
+        "no staged file is left"
+    );
+    pair.end(Member::Nexus);
 }

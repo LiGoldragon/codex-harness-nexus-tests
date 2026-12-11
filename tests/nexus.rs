@@ -12,8 +12,8 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use codex_harness_nexus::emission::{
-    ClaimIdentity_Data, Emittable as _, FindRollout_Data, IdentityClaim_Data, RolloutFinding_Data,
-    RolloutIdentity_Data, RolloutReading_Data,
+    ClaimIdentity_Data, Emittable as _, FindRollout_Data, IdentityClaim_Data, Install_Data,
+    RolloutFinding_Data, RolloutIdentity_Data, RolloutReading_Data,
 };
 use codex_harness_nexus::{
     Carried, Channelled, Followed, HarnessNexus, Locking, Opening, Operation, Performing,
@@ -24,8 +24,8 @@ use flow::FlowId;
 use futures_util::StreamExt;
 use harness::{Event, FilePath, Flow, Observed, Response, SessionId, State};
 use meta_signal_codex_harness_nexus::{
-    Capacity, ConfigurationRefusal, FlowsRoot, IdentityProducer, SessionsDirectories, Set,
-    ThreadDatabases,
+    Capacity, ConfigurationRefusal, FlowsRoot, IdentityProducer, Installations,
+    SessionsDirectories, Set, ThreadDatabases,
 };
 use nexus::Unobserved;
 use signal::Frame;
@@ -110,6 +110,12 @@ impl Carried<InProcessTranslator> for FindRollout_Data {
 
 impl Carried<InProcessTranslator> for ClaimIdentity_Data {
     fn carried(&self, translator: &InProcessTranslator) -> Result<IdentityClaim_Data, Unobserved> {
+        Ok(self.emit(&translator.0))
+    }
+}
+
+impl Carried<InProcessTranslator> for Install_Data {
+    fn carried(&self, translator: &InProcessTranslator) -> Result<Installations, Unobserved> {
         Ok(self.emit(&translator.0))
     }
 }

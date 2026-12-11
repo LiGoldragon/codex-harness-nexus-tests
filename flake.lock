@@ -48,17 +48,17 @@
         "ethos": "ethos"
       },
       "locked": {
-        "lastModified": 1796979447,
-        "narHash": "sha256-tFKDojeeazfTxxCy41xPft8oEMBCe2N7iTTBRFKm0EQ=",
+        "lastModified": 1796981112,
+        "narHash": "sha256-NLZhEZ87W49xoYtiudUmEbYMjbXYqHzWv09r4eHwVrU=",
         "owner": "LiGoldragon",
         "repo": "codex-harness-nexus",
-        "rev": "4d89920a267caa5f1765fc84197d094debb5977f",
+        "rev": "cad491b003c888318a28d4a9ace7f6e8196d6cce",
         "type": "github"
       },
       "original": {
         "owner": "LiGoldragon",
         "repo": "codex-harness-nexus",
-        "rev": "4d89920a267caa5f1765fc84197d094debb5977f",
+        "rev": "cad491b003c888318a28d4a9ace7f6e8196d6cce",
         "type": "github"
       }
     },

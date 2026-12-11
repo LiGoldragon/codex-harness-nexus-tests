@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use codex_harness_nexus::{
     Familial as _, MalformedRecord, Opening as _, Remembering as _, Rollout, SessionRecord, Store,
-    StoredConfiguration, Watch,
+    StoredConfiguration, StoredHooks, Watch,
 };
 use flow::FlowId;
 use harness::{
@@ -18,7 +18,8 @@ use harness::{
 };
 use memory_engine::{Engine, EngineOpen, QueryPlan, SchemaVersion};
 use meta_signal_codex_harness_nexus::{
-    Capacity, Configuration, FlowsRoot, IdentityProducer, SessionsDirectories, ThreadDatabases,
+    Capacity, Configuration, FlowsRoot, HookConfiguration, Hooks, IdentityProducer, Installations,
+    SessionsDirectories, ThreadDatabases,
 };
 use signal_codex_harness_nexus::{ByteOffset, Diagnostic, ParseFailure};
 
@@ -124,6 +125,31 @@ fn a_store_written_by_the_0_6_1_build_opens_in_this_build_and_reads_back_the_sam
     // What the old build printed, byte for byte, in the order it joined them.
     let readback = fs::read_to_string(fixture("readback.txt")).unwrap();
     assert_eq!(format!("{sessions:#?}\n{configuration:#?}\n"), readback);
+}
+
+#[test]
+fn a_store_written_by_the_0_6_1_build_holds_no_hook_in_this_build() {
+    // The store is opened in a copy, never in place.
+    let directory = tempfile::tempdir().unwrap();
+    let copy = directory.path().join("codex-harness.memory");
+    fs::copy(fixture("codex-harness.memory"), &copy).unwrap();
+
+    // The 0.6.1 build kept no hook family; this build's hooks are the empty
+    // default: no hook, no client, no homes, no executable, no installation.
+    let store = Store::open(&copy).unwrap();
+    assert_eq!(
+        store.hooks().unwrap(),
+        StoredHooks {
+            hook_configuration: HookConfiguration {
+                hooks: Hooks(vec![]),
+                hook_client_option: None,
+                codex_homes_option: None,
+                codex_executable_option: None,
+            },
+            installed_hooks_option: None,
+            installations: Installations(vec![]),
+        }
+    );
 }
 
 #[test]
