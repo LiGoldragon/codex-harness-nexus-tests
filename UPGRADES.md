@@ -1,5 +1,21 @@
 # Upgrades
 
+## 0.3.6 — the tests of Codex Harness Nexus 1.2.8
+
+Follows the code's 1.2.8: the Capsule's contract is repinned to capsule-nexus
+`e536d5d` (Capsule 1.2.5), and `message` and `loom` to message-nexus `78a777c`,
+the same as the code, so the lock holds one revision of each. No greeting
+moves.
+
+| Greeting | 0.3.5 | tested |
+|---|---|---|
+| public socket | `8241496181835172281` | `8241496181835172281` |
+| meta socket | `-9000598215315280011` | `-9000598215315280011` |
+
+- Pins: codex-harness-nexus `d4c29f6` (Codex 1.2.8; the four crates),
+  capsule-nexus `e536d5d` (capsule), message-nexus `78a777c` (loom, message).
+  Cargo.nix is regenerated. 144 tests, as before.
+
 ## 0.3.5 — the pair's whole process group is ended
 
 No greeting moves, and no pin: still `86308d0`. `tests/process.rs` started

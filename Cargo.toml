@@ -1,11 +1,11 @@
 [package]
 name = "codex-harness-nexus-tests"
-version = "0.3.5"
+version = "0.3.6"
 edition = "2021"
 rust-version = "1.89"
 publish = false
 
-# The tests of Codex Harness Nexus 1.2.7, run through the public surface of
+# The tests of Codex Harness Nexus 1.2.8, run through the public surface of
 # its crates, taken by git at the commit whose behaviour they test. A new
 # commit is tested by repinning that rev in the workspace dependencies below,
 # the one place it is written: the flake builds the Codex Harness package
@@ -14,10 +14,10 @@ publish = false
 [workspace]
 
 [workspace.dependencies]
-codex-harness-contract = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "86308d00684d31b4aeb9372c0484a91ad6667a99" }
-codex-harness-nexus-wire = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "86308d00684d31b4aeb9372c0484a91ad6667a99" }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "86308d00684d31b4aeb9372c0484a91ad6667a99" }
-codex-harness-nexus-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "86308d00684d31b4aeb9372c0484a91ad6667a99" }
+codex-harness-contract = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
+codex-harness-nexus-wire = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
+codex-harness-nexus-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
 
 [features]
 default = []
@@ -32,9 +32,9 @@ codex-harness-contract.workspace = true
 codex-harness-nexus-wire.workspace = true
 codex-harness-nexus.workspace = true
 codex-harness-nexus-translator.workspace = true
-capsule = { package = "capsule-contract", git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e2edf143424337cc974f2da8ff99a016830988f7" }
-loom = { git = "https://github.com/LiGoldragon/message-nexus", rev = "2192306ef1e1ab3716307fce382aa509b62f86fa" }
-message = { git = "https://github.com/LiGoldragon/message-nexus", rev = "2192306ef1e1ab3716307fce382aa509b62f86fa" }
+capsule = { package = "capsule-contract", git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e536d5da838f36237e008fcb1711781c2ae73c99" }
+loom = { git = "https://github.com/LiGoldragon/message-nexus", rev = "78a777cc4d7981faf47106f9f1096bc22d6ca41f" }
+message = { git = "https://github.com/LiGoldragon/message-nexus", rev = "78a777cc4d7981faf47106f9f1096bc22d6ca41f" }
 harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "1baa0d911f8ce018edc860c225a91ca54b4902e9", default-features = false }
 signal = { git = "https://github.com/LiGoldragon/signal", rev = "f8483cd7f8ad45ccf4067768bc8999a6b3ecfa6f", default-features = false }
 nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
