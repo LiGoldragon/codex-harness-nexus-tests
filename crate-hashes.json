@@ -1,9 +1,9 @@
 {
   "git+https://github.com/LiGoldragon/capsule-nexus?rev=e2edf143424337cc974f2da8ff99a016830988f7#capsule-contract@1.2.4": "1hksmyl16297zyplxy1vpyra8cbh75pfpiwb1xw4y92yvh0kzhq3",
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=1903f01d08d203991638440e11e3074cf614e592#1.2.6": "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0",
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=1903f01d08d203991638440e11e3074cf614e592#codex-harness-contract@1.2.6": "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0",
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=1903f01d08d203991638440e11e3074cf614e592#codex-harness-nexus-translator@1.2.6": "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0",
-  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=1903f01d08d203991638440e11e3074cf614e592#codex-harness-nexus-wire@1.2.6": "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=86308d00684d31b4aeb9372c0484a91ad6667a99#1.2.7": "0j3p6ch5p50j1mi3zmq4zs16vh1z9pa1ik0snzllspssvz83kgpd",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=86308d00684d31b4aeb9372c0484a91ad6667a99#codex-harness-contract@1.2.7": "0j3p6ch5p50j1mi3zmq4zs16vh1z9pa1ik0snzllspssvz83kgpd",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=86308d00684d31b4aeb9372c0484a91ad6667a99#codex-harness-nexus-translator@1.2.7": "0j3p6ch5p50j1mi3zmq4zs16vh1z9pa1ik0snzllspssvz83kgpd",
+  "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=86308d00684d31b4aeb9372c0484a91ad6667a99#codex-harness-nexus-wire@1.2.7": "0j3p6ch5p50j1mi3zmq4zs16vh1z9pa1ik0snzllspssvz83kgpd",
   "git+https://github.com/LiGoldragon/datom-codec?rev=f95dddeecaddf1a2ce9314e653c68862cc575e4d#0.41.0": "1xky0rb0pp7nllvxskk3a0abm6s2fh5n1j1fxrxa1bqibvnjrw4y",
   "git+https://github.com/LiGoldragon/datom-codec?rev=f95dddeecaddf1a2ce9314e653c68862cc575e4d#datom-codec-derive@0.35.0": "1xky0rb0pp7nllvxskk3a0abm6s2fh5n1j1fxrxa1bqibvnjrw4y",
   "git+https://github.com/LiGoldragon/ethos-zero?rev=ab7a180db70193a0e6cd0a6e4467b49aab977e74#41.0.0": "1g3a22h1z564a09y9x4yj54avx2rnny3mzshm1n891m8lz5bwh37",

@@ -617,10 +617,11 @@ fn a_socket_that_hangs_holds_no_call_to_another_back() {
         Ok(Listing_Data::Loaded(_))
     ));
     assert!(began.elapsed() < std::time::Duration::from_millis(1_500));
-    // The hung one's opening ends within its time: nothing was done.
+    // The hung one's opening ends within its time: its socket was reached
+    // and gave no answer, so it is unanswered, not unadmitted.
     assert_eq!(
         waiting.join().expect("the hung call"),
-        Err(Unobserved::Rejected(Rejection::Unadmitted))
+        Err(Unobserved::Unanswered)
     );
     held.join().expect("the hung socket");
 }
@@ -726,7 +727,8 @@ fn a_server_time_of_zero_or_less_begins_no_call() {
         );
     }
     assert_eq!(fake.connections.load(Ordering::Relaxed), 0);
-    // On a connection opened within a time, a call of no time is not made.
+    // On a connection opened within a time, a call of no time is not made:
+    // the socket was reached, so it is unanswered, not unadmitted.
     assert!(matches!(
         LoadedList_Data {
             server: fake.server(),
@@ -739,7 +741,7 @@ fn a_server_time_of_zero_or_less_begins_no_call() {
             server: fake.server_within(Milliseconds(0)),
         }
         .emit(),
-        Err(Unobserved::Rejected(Rejection::Unadmitted))
+        Err(Unobserved::Unanswered)
     );
     assert!(fake
         .requests()

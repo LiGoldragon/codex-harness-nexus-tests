@@ -235,6 +235,61 @@ fn the_nexus_does_not_start_on_a_matrix_whose_follow_time_is_zero_or_less() {
 }
 
 #[test]
+fn the_nexus_does_not_start_on_a_matrix_whose_server_time_is_zero_or_less() {
+    for milliseconds in [0, -1, i64::MIN] {
+        let place = Place::new("ps");
+        let socket = place.sandbox.path().join("codex.sock");
+        let transcripts = place.sandbox.path().join("sessions");
+        // Written as a Nexus of 1.2.6, which kept such a time, or a hand,
+        // could have.
+        let mut unkept = Matrix::of(configuration(&socket, &transcripts, Milliseconds(10_000)));
+        unkept.configuration.server.milliseconds = Milliseconds(milliseconds);
+        place.matrix_file().write(&unkept).expect("a Matrix file");
+        let path = place
+            .state()
+            .join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+        let before = std::fs::read(&path).expect("the file");
+        let mut pair = place.pair();
+        // The Nexus ends, and with it the pair, saying why.
+        assert!(
+            waited(|| pair.child.try_wait().expect("the pair").is_some()),
+            "{milliseconds}: {}",
+            pair.said()
+        );
+        assert!(
+            !pair.child.try_wait().expect("the pair").unwrap().success(),
+            "{milliseconds}"
+        );
+        let said = pair.said();
+        assert!(
+            said.contains("no Matrix to start from")
+                && said.contains("Server time")
+                && said.contains("zero or less"),
+            "{milliseconds}: {said}"
+        );
+        // No socket was opened, and the file is left as it was.
+        assert!(!place.public_socket().exists(), "{milliseconds}");
+        assert_eq!(
+            std::fs::read(&path).expect("the file"),
+            before,
+            "{milliseconds}"
+        );
+    }
+    // The least time above zero starts it.
+    let place = Place::new("pj");
+    let socket = place.sandbox.path().join("codex.sock");
+    let transcripts = place.sandbox.path().join("sessions");
+    let mut kept_time = Matrix::of(configuration(&socket, &transcripts, Milliseconds(10_000)));
+    kept_time.configuration.server.milliseconds = Milliseconds(1);
+    place
+        .matrix_file()
+        .write(&kept_time)
+        .expect("a Matrix file");
+    let pair = place.pair();
+    assert!(waited(|| place.public_socket().exists()), "{}", pair.said());
+}
+
+#[test]
 fn no_input_is_answered_before_the_nexus_has_asked_each_socket_what_it_holds() {
     let place = Place::new("pb");
     let transcripts = place.sandbox.path().join("sessions");

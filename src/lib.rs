@@ -113,6 +113,114 @@ pub mod app_server {
         server_frame(FINAL | TEXT, text.as_bytes())
     }
 
+    /// How a fake app-server fails to open a connection: its handshake, as a
+    /// socket that is reached but is slow or refuses.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Handshake {
+        /// The upgrade is refused, with a status that is not 101.
+        UpgradeRefused,
+        /// The upgrade is answered, properly, only after this long.
+        UpgradeLate(std::time::Duration),
+        /// The upgrade is answered at once and the `initialize` only after
+        /// this long, properly.
+        InitializeLate(std::time::Duration),
+        /// The upgrade is answered at once and the `initialize` refused with
+        /// a JSON-RPC error of this code.
+        InitializeRefused(i64),
+    }
+
+    /// A fake app-server whose every connection fails as `Handshake` tells,
+    /// so no call is ever answered.
+    pub struct FailingServer {
+        sandbox: Sandbox,
+    }
+
+    impl FailingServer {
+        pub fn new(handshake: Handshake) -> Self {
+            let sandbox = Sandbox::new(&format!(
+                "failing-app-server-{}",
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            let listener = UnixListener::bind(sandbox.path().join("codex.sock")).expect("socket");
+            std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    let Ok(stream) = stream else { return };
+                    std::thread::spawn(move || fail(stream, handshake));
+                }
+            });
+            Self { sandbox }
+        }
+
+        /// The path of the server's socket.
+        pub fn socket_path(&self) -> std::path::PathBuf {
+            self.sandbox.path().join("codex.sock")
+        }
+
+        /// The server, called within the time given.
+        pub fn server_within(&self, milliseconds: Milliseconds) -> Server {
+            Server {
+                socket: Socket(self.socket_path().to_string_lossy().into_owned()),
+                milliseconds,
+            }
+        }
+    }
+
+    /// One connection's request head, read to its end; false where the
+    /// client went away first.
+    fn head_read(stream: &mut UnixStream) -> bool {
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            if std::io::Read::read(stream, &mut byte).unwrap_or(0) == 0 {
+                return false;
+            }
+            head.push(byte[0]);
+        }
+        true
+    }
+
+    const UPGRADED: &[u8] = b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n";
+
+    fn fail(mut stream: UnixStream, handshake: Handshake) {
+        if !head_read(&mut stream) {
+            return;
+        }
+        match handshake {
+            Handshake::UpgradeRefused => {
+                let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n");
+                return;
+            }
+            Handshake::UpgradeLate(late) => std::thread::sleep(late),
+            Handshake::InitializeLate(_) | Handshake::InitializeRefused(_) => {}
+        }
+        if stream.write_all(UPGRADED).is_err() {
+            return;
+        }
+        // The `initialize` request is read; a `Late` one is answered after
+        // its time, a refused one at once.
+        let Ok(Received::Text(text)) = framing::receive(&mut stream, signal::MAXIMUM_SIGNAL_BYTES)
+        else {
+            return;
+        };
+        let message: Value = serde_json::from_str(&text).expect("json");
+        let id = message["id"].clone();
+        let reply = match handshake {
+            Handshake::InitializeRefused(code) => {
+                json!({ "id": id, "error": { "code": code, "message": "refused" } })
+            }
+            Handshake::InitializeLate(late) => {
+                std::thread::sleep(late);
+                json!({ "id": id, "result": { "userAgent": "fake", "codexHome": "/fake" } })
+            }
+            Handshake::UpgradeRefused | Handshake::UpgradeLate(_) => {
+                json!({ "id": id, "result": { "userAgent": "fake", "codexHome": "/fake" } })
+            }
+        };
+        let _ = stream.write_all(&server_text(&reply.to_string()));
+        // Held open until the client goes away, as a server that is reached.
+        while framing::receive(&mut stream, signal::MAXIMUM_SIGNAL_BYTES).is_ok() {}
+    }
+
     pub type Answer = Box<dyn Fn(&str, &Value) -> Result<Value, i64> + Send + Sync>;
 
     /// A fake app-server: every connection is upgraded, each request answered by

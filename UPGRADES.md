@@ -1,5 +1,43 @@
 # Upgrades
 
+## 0.3.4 — the tests of Codex Harness Nexus 1.2.7
+
+Follows the code's 1.2.7 (harness-nexus 1.6.0): a socket reached but slow
+stays as it was, and a Server time above zero. No greeting moves.
+
+| Greeting | 0.3.3 | tested |
+|---|---|---|
+| public socket | `8241496181835172281` | `8241496181835172281` |
+| meta socket | `-9000598215315280011` | `-9000598215315280011` |
+
+- Renames followed: `MatrixFileError::FollowTimeNotKept` is `TimeNotKept {
+  path, time, milliseconds }` with `codex_harness::Time` (`Follow`, `Server`);
+  `tests/matrix_file.rs` matches the new variant.
+- Changed expectations: a Server time of zero or less is no longer kept.
+  `tests/daemon.rs`: `Configure.Server` with one is `Unconfigured` and the
+  previous Server stays (above zero, `Configured`). `tests/configuration.rs`:
+  the tool refuses one, exits with an error naming the Server time and
+  writes nothing (it wrote and reported one before). `tests/emitting.rs`: a
+  socket that hangs on its upgrade and a call of no time on a connection
+  already open are `Unanswered`, not `Unadmitted`; a connect not begun for
+  want of time is still `Unadmitted`.
+- New: `tests/listing.rs` (feature `text`, 6): the Nexus's List over the real
+  `LoadedList` emission. A late `initialize`, a refused upgrade, a late
+  upgrade and a slow page 2 of `thread/loaded/list` are `Unanswered` and the
+  sessions stay as they were; a refused `initialize` is `Unlisted(code)` and
+  the sessions stay; a socket that cannot be connected to is `Unadmitted` and
+  its Up session goes Down (control). `src/lib.rs`: `app_server::FailingServer`
+  and `Handshake`, a fake app-server whose handshake fails.
+- New: `tests/matrix_file.rs` (2): `read` and `create` refuse a Server time of
+  zero or less with `TimeNotKept` and `Time::Server`, and `create` writes no
+  file. `tests/process.rs` (1): the Nexus does not start on such a file and
+  leaves it as it was; a time of 1 starts it.
+- Pins: the codex-harness-nexus crates are pinned to `86308d0`, the commit of
+  1.2.7 on that repository's `notion-harness` branch (the 1.2.6 pin was
+  `1903f01`). Every other pin is as in 0.3.3.
+- 144 tests (135 before): 6 listing, 2 matrix_file, 1 process (and two
+  replaced, daemon and configuration, one for one).
+
 ## 0.3.3 — the tests of Codex Harness Nexus 1.2.6
 
 Closes the Codex test gaps of the audit of the bqvi fixes (efhx, finding 3),

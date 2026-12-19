@@ -1366,20 +1366,55 @@ fn a_harness_reset_follows_its_session_where_no_loop_does() {
 }
 
 #[test]
-fn a_server_time_of_zero_or_less_is_kept_as_the_notion_draws_no_refusal() {
-    let fixture = fixture("server-time-zero", vec![]);
-    let zero = Server {
-        socket: socket("/run/codex.sock"),
-        milliseconds: Milliseconds(0),
+fn a_server_time_of_zero_or_less_is_unconfigured_and_the_previous_server_stays() {
+    let fixture = fixture("server-time-unkept", vec![]);
+    // A Server kept first, which writes the file.
+    let before = Server {
+        socket: socket("/run/first.sock"),
+        milliseconds: Milliseconds(5_000),
     };
     assert_eq!(
         codex_harness::meta::Answerable::answer(
-            &codex_harness::meta::Input::Configure(Set::Server(zero.clone())),
+            &codex_harness::meta::Input::Configure(Set::Server(before.clone())),
             &fixture.codex,
         ),
-        codex_harness::meta::Output::Configured(Set::Server(zero.clone()))
+        codex_harness::meta::Output::Configured(Set::Server(before.clone()))
     );
-    assert_eq!(written(&fixture).configuration.server, zero);
+    assert_eq!(written(&fixture).configuration.server, before);
+    let path = fixture
+        .sandbox
+        .path()
+        .join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+    let file = std::fs::read(&path).expect("the file");
+    for milliseconds in [Milliseconds(0), Milliseconds(-1), Milliseconds(i64::MIN)] {
+        let unkept = Server {
+            socket: socket("/run/other.sock"),
+            milliseconds,
+        };
+        assert_eq!(
+            codex_harness::meta::Answerable::answer(
+                &codex_harness::meta::Input::Configure(Set::Server(unkept)),
+                &fixture.codex,
+            ),
+            codex_harness::meta::Output::Unconfigured,
+            "{milliseconds:?}"
+        );
+        assert_eq!(written(&fixture).configuration.server, before);
+        assert_eq!(std::fs::read(&path).expect("the file"), file);
+    }
+    // The least time above zero is kept.
+    let kept = Server {
+        socket: socket("/run/other.sock"),
+        milliseconds: Milliseconds(1),
+    };
+    assert_eq!(
+        codex_harness::meta::Answerable::answer(
+            &codex_harness::meta::Input::Configure(Set::Server(kept.clone())),
+            &fixture.codex,
+        ),
+        codex_harness::meta::Output::Configured(Set::Server(kept.clone()))
+    );
+    assert_eq!(written(&fixture).configuration.server, kept);
 }
 
 #[test]

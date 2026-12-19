@@ -9,6 +9,7 @@ use capsule::signal::{
 };
 use codex_harness::matrix::{Configuration, Kept};
 use codex_harness::signal::{Observed, Presence, Server, Socket};
+use codex_harness::Time;
 use codex_harness_nexus_tests::Sandbox;
 use codex_harness_nexus_wire::matrix_file::{Matrix, MatrixFile, MatrixFileError};
 use codex_harness_nexus_wire::MATRIX_FILE_NAME;
@@ -257,7 +258,7 @@ fn a_matrix_whose_follow_time_is_zero_or_less_is_not_created_and_nothing_is_writ
         assert!(
             matches!(
                 file.create(&matrix_following(milliseconds)),
-                Err(MatrixFileError::FollowTimeNotKept { milliseconds: refused, .. })
+                Err(MatrixFileError::TimeNotKept { time: Time::Follow, milliseconds: refused, .. })
                     if refused == Milliseconds(milliseconds)
             ),
             "{milliseconds}"
@@ -284,7 +285,59 @@ fn a_file_whose_follow_time_is_zero_or_less_is_not_read_and_left_as_it_is() {
         assert!(
             matches!(
                 file.read(),
-                Err(MatrixFileError::FollowTimeNotKept { milliseconds: refused, .. })
+                Err(MatrixFileError::TimeNotKept { time: Time::Follow, milliseconds: refused, .. })
+                    if refused == Milliseconds(milliseconds)
+            ),
+            "{milliseconds}"
+        );
+        assert_eq!(std::fs::read(&path).expect("the file"), before);
+    }
+}
+
+/// A Matrix whose Server time is the one given.
+fn matrix_calling(milliseconds: i64) -> Matrix {
+    let mut held = matrix(every());
+    held.configuration.server.milliseconds = Milliseconds(milliseconds);
+    held
+}
+
+#[test]
+fn a_matrix_whose_server_time_is_zero_or_less_is_not_created_and_nothing_is_written() {
+    let sandbox = Sandbox::new("matrix-uncallable-created");
+    let directory = sandbox.path();
+    let file = MatrixFile::in_state(directory);
+    for milliseconds in [0, -1, i64::MIN] {
+        assert!(
+            matches!(
+                file.create(&matrix_calling(milliseconds)),
+                Err(MatrixFileError::TimeNotKept { time: Time::Server, milliseconds: refused, .. })
+                    if refused == Milliseconds(milliseconds)
+            ),
+            "{milliseconds}"
+        );
+        assert!(names(directory).is_empty(), "{milliseconds}");
+    }
+    // The least time above zero is kept.
+    file.create(&matrix_calling(1)).expect("created");
+    assert_eq!(file.read().expect("read"), matrix_calling(1));
+}
+
+#[test]
+fn a_file_whose_server_time_is_zero_or_less_is_not_read_and_left_as_it_is() {
+    for milliseconds in [0, -60_000] {
+        let sandbox = Sandbox::new(&format!("matrix-uncallable-read{milliseconds}"));
+        let directory = sandbox.path();
+        let file = MatrixFile::in_state(directory);
+        // As a Nexus of 1.2.6, which kept such a time, wrote it.
+        let mut held = matrix_calling(milliseconds);
+        held.sessions.0.push(kept());
+        file.write(&held).expect("written");
+        let path = directory.join(MATRIX_FILE_NAME);
+        let before = std::fs::read(&path).expect("the file");
+        assert!(
+            matches!(
+                file.read(),
+                Err(MatrixFileError::TimeNotKept { time: Time::Server, milliseconds: refused, .. })
                     if refused == Milliseconds(milliseconds)
             ),
             "{milliseconds}"

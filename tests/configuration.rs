@@ -234,17 +234,38 @@ fn a_file_that_is_there_is_refused_before_the_tool_writes_anything_of_its_own() 
 }
 
 #[test]
-fn a_server_time_of_zero_is_written_and_reported() {
-    let sandbox = Sandbox::new("configuration-server-zero");
-    let file = sandbox
-        .path()
-        .join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+fn a_server_time_of_zero_or_less_is_refused_and_nothing_is_written() {
+    let sandbox = Sandbox::new("configuration-server-unkept");
+    let directory = sandbox.path();
+    let file = directory.join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+    for milliseconds in ["0", "-1", "-60000"] {
+        let output = tool(&[
+            file.to_str().expect("path"),
+            &format!("{{ {{ /run/codex.sock {milliseconds} }} /sessions {EVERY_LATEST} 45000 }}"),
+        ]);
+        assert!(!output.status.success(), "{milliseconds}: {output:?}");
+        // Refused as a Server time, not as text that is no configuration.
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            said.contains("Server time") && said.contains("zero or less"),
+            "{milliseconds}: {output:?}"
+        );
+        assert!(!file.exists(), "{milliseconds}");
+        assert!(names(directory).is_empty(), "{milliseconds}");
+    }
+    // The least time above zero is written.
     let output = tool(&[
         file.to_str().expect("path"),
-        &format!("{{ {{ /run/codex.sock 0 }} /home/li/.codex/sessions {EVERY_LATEST} 45000 }}"),
+        &format!("{{ {{ /run/codex.sock 1 }} /sessions {EVERY_LATEST} 45000 }}"),
     ]);
     assert!(output.status.success(), "{output:?}");
-    assert!(!output.stderr.is_empty(), "{output:?}");
-    let matrix = MatrixFile::at(&file).read().expect("the archive");
-    assert_eq!(matrix.configuration.server.milliseconds, Milliseconds(0));
+    assert_eq!(
+        MatrixFile::at(&file)
+            .read()
+            .expect("the archive")
+            .configuration
+            .server
+            .milliseconds,
+        Milliseconds(1)
+    );
 }
