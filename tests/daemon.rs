@@ -2256,6 +2256,36 @@ fn a_follow_that_ends_unfollowed_is_followed_again_by_the_next_configure_transcr
 }
 
 #[test]
+fn a_follow_that_ends_unfollowed_is_followed_again_by_a_resume() {
+    let fixture = started_fixture("refollow-resume", vec![resumed()]);
+    fixture
+        .followed
+        .send(events(vec![Event::PromptSubmitted], 10))
+        .unwrap();
+    eventually("its next Follow", || fixture.scripted.follows().len() == 2);
+    fixture
+        .followed
+        .send(Following_Data::Unfollowed(2))
+        .unwrap();
+    // Its harness still up, it is followed no more, and nothing sooner than
+    // an input that touches it follows it again.
+    assert!(follows_stay(&fixture, 2));
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Up);
+    assert_eq!(
+        Input::Resume(session("s1")).answer(&fixture.codex),
+        Output::Resumed
+    );
+    eventually("its Follow again", || fixture.scripted.follows().len() == 3);
+    assert_eq!(fixture.scripted.follows()[2].offset, Offset(10));
+    assert_eq!(fixture.scripted.asked().len(), 2);
+    assert!(matches!(
+        fixture.scripted.asked()[1],
+        Emission::ThreadResume(_)
+    ));
+    assert!(follows_stay(&fixture, 3));
+}
+
+#[test]
 fn a_follow_that_ends_unfollowed_is_followed_again_by_a_harness_reset_kept() {
     let fixture = started_fixture("refollow-reset-kept", vec![stopped(), resumed()]);
     fixture

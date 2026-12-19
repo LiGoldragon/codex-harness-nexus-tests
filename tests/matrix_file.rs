@@ -79,9 +79,8 @@ fn the_matrix_written_is_the_matrix_read_with_its_sessions_and_its_resets() {
     held.resets.0.push(SessionId("019b2f6e".into()));
     file.write(&held).expect("written");
     assert_eq!(file.read().expect("read"), held);
-    assert!(!directory
-        .join(format!("{}.next", MATRIX_FILE_NAME))
-        .exists());
+    // Nothing of its own is left beside the file.
+    assert_eq!(names(directory), vec![MATRIX_FILE_NAME.to_owned()]);
 }
 
 #[test]
@@ -99,9 +98,7 @@ fn a_first_matrix_is_created_only_where_there_is_none() {
         Err(MatrixFileError::Present { .. })
     ));
     assert_eq!(file.read().expect("read"), first);
-    assert!(!directory
-        .join(format!("{}.next", MATRIX_FILE_NAME))
-        .exists());
+    assert_eq!(names(directory), vec![MATRIX_FILE_NAME.to_owned()]);
 }
 
 #[test]
@@ -265,8 +262,7 @@ fn a_matrix_whose_follow_time_is_zero_or_less_is_not_created_and_nothing_is_writ
             ),
             "{milliseconds}"
         );
-        assert!(!directory.join(MATRIX_FILE_NAME).exists());
-        assert!(!directory.join(format!("{MATRIX_FILE_NAME}.next")).exists());
+        assert!(names(directory).is_empty(), "{milliseconds}");
     }
     // The least time above zero is kept.
     file.create(&matrix_following(1)).expect("created");
@@ -313,13 +309,16 @@ fn names(directory: &std::path::Path) -> Vec<String> {
     names
 }
 
+/// A file another writer has in the directory, whatever it is called.
+const ANOTHER_WRITERS_FILE: &str = "another-writers-file";
+
 #[test]
-fn a_first_matrix_leaves_the_nexuss_staging_file_as_it_is() {
+fn a_first_matrix_leaves_the_files_of_another_writer_as_they_are() {
     let sandbox = Sandbox::new("matrix-create-beside-staging");
     let directory = sandbox.path();
     let file = MatrixFile::in_state(directory);
     // A Nexus writing at the same time: its staging file is there.
-    let staging = directory.join(format!("{MATRIX_FILE_NAME}.next"));
+    let staging = directory.join(ANOTHER_WRITERS_FILE);
     std::fs::write(&staging, b"the Nexus's bytes in flight").expect("staged");
     let first = matrix(every());
     file.create(&first).expect("created");
@@ -329,7 +328,7 @@ fn a_first_matrix_leaves_the_nexuss_staging_file_as_it_is() {
         b"the Nexus's bytes in flight"
     );
     // A file there now: refused before anything of its own is written, and
-    // the Nexus's staging file is still as it was.
+    // the other's file is still as it was.
     assert!(matches!(
         file.create(&matrix(Vec::new())),
         Err(MatrixFileError::Present { .. })
@@ -342,9 +341,41 @@ fn a_first_matrix_leaves_the_nexuss_staging_file_as_it_is() {
     // Nothing of its own is left beside them.
     assert_eq!(
         names(directory),
+        vec![ANOTHER_WRITERS_FILE.to_owned(), MATRIX_FILE_NAME.to_owned()]
+    );
+}
+
+#[test]
+fn a_write_stages_in_a_file_of_its_own_and_leaves_what_an_earlier_version_left() {
+    let sandbox = Sandbox::new("matrix-write-beside");
+    let directory = sandbox.path();
+    let file = MatrixFile::in_state(directory);
+    // 1.2.5 staged in `<file>.next`: a file it left there is not used, and
+    // is not removed.
+    let left = directory.join(format!("{MATRIX_FILE_NAME}.next"));
+    std::fs::write(&left, b"bytes an earlier version left").expect("left");
+    let held = matrix(every());
+    file.write(&held).expect("written");
+    assert_eq!(file.read().expect("read"), held);
+    let again = matrix(Vec::new());
+    file.write(&again).expect("written again");
+    assert_eq!(file.read().expect("read"), again);
+    assert_eq!(
+        std::fs::read(&left).expect("the left file"),
+        b"bytes an earlier version left"
+    );
+    assert_eq!(
+        names(directory),
         vec![
             MATRIX_FILE_NAME.to_owned(),
             format!("{MATRIX_FILE_NAME}.next")
         ]
     );
+    // A directory that is not there is unreachable, and nothing is made.
+    let missing = MatrixFile::in_state(&directory.join("absent"));
+    assert!(matches!(
+        missing.write(&held),
+        Err(MatrixFileError::Unreachable { .. })
+    ));
+    assert!(!directory.join("absent").exists());
 }

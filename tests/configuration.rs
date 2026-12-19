@@ -66,12 +66,10 @@ fn the_file_it_writes_is_the_matrix_the_nexus_reads() {
     let matrix = MatrixFile::at(&file).read().expect("the archive");
     assert_eq!(matrix.configuration, configuration());
     assert!(matrix.sessions.0.is_empty() && matrix.resets.0.is_empty());
-    assert!(!directory
-        .join(format!(
-            "{}.next",
-            codex_harness_nexus_wire::MATRIX_FILE_NAME
-        ))
-        .exists());
+    assert_eq!(
+        names(directory),
+        vec![codex_harness_nexus_wire::MATRIX_FILE_NAME.to_owned()]
+    );
 }
 
 #[test]
@@ -167,12 +165,7 @@ fn a_follow_time_of_zero_or_less_is_refused_and_nothing_is_written() {
             "{milliseconds}: {output:?}"
         );
         assert!(!file.exists(), "{milliseconds}");
-        assert!(!directory
-            .join(format!(
-                "{}.next",
-                codex_harness_nexus_wire::MATRIX_FILE_NAME
-            ))
-            .exists());
+        assert!(names(directory).is_empty(), "{milliseconds}");
     }
     // The least time above zero is written.
     let output = tool(&[
@@ -190,6 +183,25 @@ fn a_follow_time_of_zero_or_less_is_refused_and_nothing_is_written() {
     );
 }
 
+/// A file another writer has in the directory, whatever it is called.
+const ANOTHER_WRITERS_FILE: &str = "another-writers-file";
+
+/// Every name in a directory, in order.
+fn names(directory: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(directory)
+        .expect("the directory")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
 #[test]
 fn a_file_that_is_there_is_refused_before_the_tool_writes_anything_of_its_own() {
     let sandbox = Sandbox::new("configuration-beside-staging");
@@ -202,7 +214,7 @@ fn a_file_that_is_there_is_refused_before_the_tool_writes_anything_of_its_own() 
         ))
         .expect("a file");
     // The Nexus is writing its next Matrix: its staging file is there.
-    let staging = directory.join(format!("{name}.next"));
+    let staging = directory.join(ANOTHER_WRITERS_FILE);
     std::fs::write(&staging, b"the Nexus's bytes in flight").expect("staged");
     let before = std::fs::read(&path).expect("the file");
     let output = tool(&[
@@ -215,18 +227,10 @@ fn a_file_that_is_there_is_refused_before_the_tool_writes_anything_of_its_own() 
         std::fs::read(&staging).expect("the staging file"),
         b"the Nexus's bytes in flight"
     );
-    let mut names: Vec<String> = std::fs::read_dir(directory)
-        .expect("the directory")
-        .map(|entry| {
-            entry
-                .expect("an entry")
-                .file_name()
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    names.sort();
-    assert_eq!(names, vec![name.to_owned(), format!("{name}.next")]);
+    assert_eq!(
+        names(directory),
+        vec![ANOTHER_WRITERS_FILE.to_owned(), name.to_owned()]
+    );
 }
 
 #[test]

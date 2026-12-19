@@ -302,13 +302,13 @@ rec {
       };
       "codex-harness-contract" = rec {
         crateName = "codex-harness-contract";
-        version = "1.2.5";
+        version = "1.2.6";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
-          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
+          rev = "1903f01d08d203991638440e11e3074cf614e592";
+          sha256 = "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0";
         };
         libName = "codex_harness";
         dependencies = [
@@ -403,14 +403,14 @@ rec {
       };
       "codex-harness-nexus" = rec {
         crateName = "codex-harness-nexus";
-        version = "1.2.5";
+        version = "1.2.6";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
-          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
+          rev = "1903f01d08d203991638440e11e3074cf614e592";
+          sha256 = "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0";
         };
         libName = "codex_harness_nexus";
         dependencies = [
@@ -471,7 +471,7 @@ rec {
       };
       "codex-harness-nexus-tests" = rec {
         crateName = "codex-harness-nexus-tests";
-        version = "0.3.2";
+        version = "0.3.3";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         libName = "codex_harness_nexus_tests";
@@ -580,14 +580,14 @@ rec {
       };
       "codex-harness-nexus-translator" = rec {
         crateName = "codex-harness-nexus-translator";
-        version = "1.2.5";
+        version = "1.2.6";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
-          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
+          rev = "1903f01d08d203991638440e11e3074cf614e592";
+          sha256 = "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0";
         };
         libName = "codex_harness_translator";
         dependencies = [
@@ -634,13 +634,13 @@ rec {
       };
       "codex-harness-nexus-wire" = rec {
         crateName = "codex-harness-nexus-wire";
-        version = "1.2.5";
+        version = "1.2.6";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
-          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
+          rev = "1903f01d08d203991638440e11e3074cf614e592";
+          sha256 = "1vn5z8yh2cag1c7fgkz43b43jq5sy1db4h0x8a9zb9jxac5s41h0";
         };
         libName = "codex_harness_nexus_wire";
         dependencies = [
@@ -673,6 +673,11 @@ rec {
           {
             name = "signal";
             packageId = "signal";
+            usesDefaultFeatures = false;
+          }
+          {
+            name = "tempfile";
+            packageId = "tempfile";
             usesDefaultFeatures = false;
           }
         ];
@@ -844,6 +849,22 @@ rec {
           "default" = [ "datom" ];
         };
         resolvedDefaultFeatures = [ "datom" "default" ];
+      };
+      "fastrand" = rec {
+        crateName = "fastrand";
+        version = "2.5.0";
+        edition = "2018";
+        sha256 = "08q2r30y62winysimnlpbvw9kiwn0rmdlidqlmzd6z90mv764z6s";
+        authors = [
+          "Stjepan Glavina <stjepang@gmail.com>"
+        ];
+        features = {
+          "default" = [ "std" ];
+          "getrandom" = [ "dep:getrandom" ];
+          "js" = [ "std" "getrandom" ];
+          "std" = [ "alloc" ];
+        };
+        resolvedDefaultFeatures = [ "alloc" "default" "std" ];
       };
       "fnv" = rec {
         crateName = "fnv";
@@ -1706,6 +1727,25 @@ rec {
         };
         resolvedDefaultFeatures = [ "default" "feature" "fs" "memoffset" "poll" "process" "signal" "socket" "user" ];
       };
+      "once_cell" = rec {
+        crateName = "once_cell";
+        version = "1.21.4";
+        edition = "2021";
+        sha256 = "0l1v676wf71kjg2khch4dphwh1jp3291ffiymr2mvy1kxd5kwz4z";
+        authors = [
+          "Aleksey Kladov <aleksey.kladov@gmail.com>"
+        ];
+        features = {
+          "alloc" = [ "race" ];
+          "atomic-polyfill" = [ "critical-section" ];
+          "critical-section" = [ "dep:critical-section" "portable-atomic" ];
+          "default" = [ "std" ];
+          "parking_lot" = [ "dep:parking_lot_core" ];
+          "portable-atomic" = [ "dep:portable-atomic" ];
+          "std" = [ "alloc" ];
+        };
+        resolvedDefaultFeatures = [ "alloc" "race" "std" ];
+      };
       "pin-project-lite" = rec {
         crateName = "pin-project-lite";
         version = "0.2.19";
@@ -2490,6 +2530,46 @@ rec {
           "test" = [ "syn-test-suite/all-features" ];
         };
         resolvedDefaultFeatures = [ "clone-impls" "default" "derive" "extra-traits" "full" "parsing" "printing" "proc-macro" "visit" "visit-mut" ];
+      };
+      "tempfile" = rec {
+        crateName = "tempfile";
+        version = "3.27.0";
+        edition = "2021";
+        sha256 = "1gblhnyfjsbg9wjg194n89wrzah7jy3yzgnyzhp56f3v9jd7wj9j";
+        authors = [
+          "Steven Allen <steven@stebalien.com>"
+          "The Rust Project Developers"
+          "Ashley Mannix <ashleymannix@live.com.au>"
+          "Jason White <me@jasonwhite.io>"
+        ];
+        dependencies = [
+          {
+            name = "fastrand";
+            packageId = "fastrand";
+          }
+          {
+            name = "once_cell";
+            packageId = "once_cell";
+            usesDefaultFeatures = false;
+            features = [ "std" ];
+          }
+          {
+            name = "rustix";
+            packageId = "rustix";
+            target = { target, features }: ((target."unix" or false) || ("wasi" == target."os" or null));
+            features = [ "fs" ];
+          }
+          {
+            name = "windows-sys";
+            packageId = "windows-sys";
+            target = { target, features }: (target."windows" or false);
+            features = [ "Win32_Storage_FileSystem" "Win32_Foundation" ];
+          }
+        ];
+        features = {
+          "default" = [ "getrandom" ];
+          "getrandom" = [ "dep:getrandom" ];
+        };
       };
       "thiserror" = rec {
         crateName = "thiserror";

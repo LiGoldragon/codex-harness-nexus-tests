@@ -1,11 +1,11 @@
 [package]
 name = "codex-harness-nexus-tests"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 rust-version = "1.89"
 publish = false
 
-# The tests of Codex Harness Nexus 1.2.5, run through the public surface of
+# The tests of Codex Harness Nexus 1.2.6, run through the public surface of
 # its crates, taken by git at the commit whose behaviour they test. A new
 # commit is tested by repinning that rev in the workspace dependencies below,
 # the one place it is written: the flake builds the Codex Harness package
@@ -14,10 +14,10 @@ publish = false
 [workspace]
 
 [workspace.dependencies]
-codex-harness-contract = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2" }
-codex-harness-nexus-wire = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2" }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2" }
-codex-harness-nexus-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2" }
+codex-harness-contract = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "1903f01d08d203991638440e11e3074cf614e592" }
+codex-harness-nexus-wire = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "1903f01d08d203991638440e11e3074cf614e592" }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "1903f01d08d203991638440e11e3074cf614e592" }
+codex-harness-nexus-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "1903f01d08d203991638440e11e3074cf614e592" }
 
 [features]
 default = []
@@ -66,6 +66,10 @@ required-features = ["text"]
 
 [[test]]
 name = "configuration"
+required-features = ["text"]
+
+[[test]]
+name = "process"
 required-features = ["text"]
 
 [lints.rust]

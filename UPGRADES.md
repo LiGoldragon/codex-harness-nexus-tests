@@ -1,5 +1,41 @@
 # Upgrades
 
+## 0.3.3 — the tests of Codex Harness Nexus 1.2.6
+
+Closes the Codex test gaps of the audit of the bqvi fixes (efhx, finding 3),
+and follows the code's 1.2.6, which writes no staging name. No greeting
+moves.
+
+| Greeting | 0.3.2 | tested |
+|---|---|---|
+| public socket | `8241496181835172281` | `8241496181835172281` |
+| meta socket | `-9000598215315280011` | `-9000598215315280011` |
+
+- `tests/process.rs` (new, feature `text`): the Codex Harness package's pair
+  run as a process. The Nexus does not start on a Matrix whose Follow time is
+  0, -1 or the least integer (the pair ends, saying "no Matrix to start
+  from" and "zero or less", opens no socket and leaves the file as it was);
+  a Follow time of 1 starts it. With a fake app-server holding back its
+  answer to `thread/loaded/list`, the Nexus's public socket is not open and
+  a meta input made meanwhile is not answered; both are only once Codex has
+  answered, and the session it lists loaded is Up.
+- `tests/daemon.rs`: a Resume follows again a session whose Follow ended
+  `Unfollowed` on its own.
+- `tests/emitting.rs`: a thread Codex archived is held no more by its
+  connection (the unload's scenario, for an archive).
+- `src/lib.rs`: the fake app-server of `tests/emitting.rs` (`FakeServer`) is
+  moved here, in `app_server`, so `tests/process.rs` shares it.
+- `tests/matrix_file.rs`, `tests/configuration.rs`: no scenario names the
+  Nexus's `<file>.next` any more (1.2.6 writes no staging name): a write or a
+  first write leaves nothing of its own beside the file, another writer's
+  file in the directory is left as it is, and a `<file>.next` that 1.2.5 left
+  is not used and not removed.
+- Pins: the codex-harness-nexus crates are pinned to `1903f01`, the commit of
+  1.2.6 on that repository's `notion-harness` branch (the 1.2.5 pin was
+  `8592cec`). All 135 tests pass against it. Every other pin is as in 0.3.2.
+- 135 tests (130 before): 2 process, 1 daemon, 1 emitting, 1 matrix_file
+  (and none removed).
+
 ## 0.3.2 — the tests of Codex Harness Nexus 1.2.5
 
 The Codex Harness Nexus takes the real Message and Loom library, from

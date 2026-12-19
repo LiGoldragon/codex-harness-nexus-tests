@@ -1,7 +1,7 @@
 # Codex Harness Nexus tests
 
 The tests of the [Codex Harness Nexus](https://github.com/LiGoldragon/codex-harness-nexus)
-1.2.5, apart from its code. They run through the public surface of its crates
+1.2.6, apart from its code. They run through the public surface of its crates
 (`codex-harness-contract`, `codex-harness-nexus-wire`, `codex-harness-nexus`,
 `codex-harness-nexus-translator`), taken by git at the one rev the workspace
 pins, and through the Codex Harness package built from that same rev. Each
@@ -13,7 +13,7 @@ This branch, `notion-harness`, holds the tests of the 1.2 line alone. The
 scenarios of the old line (its hooks, its store and its pair) stay on `main`.
 
 The pin is written in the workspace dependencies of `Cargo.toml`. The four
-codex-harness-nexus crates are taken by git at `8592cec`, the commit of 1.2.5
+codex-harness-nexus crates are taken by git at `1903f01`, the commit of 1.2.6
 on that repository's `notion-harness` branch. The shared libraries (the
 Capsule's contract at capsule-nexus `e2edf14`, the Loom and the message
 contract at message-nexus `2192306`, the harness library at `1baa0d9`, signal, nexus, translator,
@@ -63,6 +63,11 @@ github:LiGoldragon/build-base#crate2nix -- generate` (`Cargo.nix`).
 - `tests/configuration.rs` (feature `text`): the tool that writes the first
   Matrix file, run from the Codex Harness package, refusing a Follow time of
   zero or less, and a file there before it writes anything of its own.
+- `tests/process.rs` (feature `text`): the package's pair run as a process
+  over a fake app-server: the Nexus not starting on a Matrix whose Follow
+  time is zero or less, and no input answered before it has asked each socket
+  what it holds. `src/lib.rs` holds the fake app-server (`FakeServer`) it
+  shares with `tests/emitting.rs`.
 - `proof/live-codex.sh`: the live proof, run by hand on a Codex app-server of
   its own, its bin directory the package's.
 
