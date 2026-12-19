@@ -15,6 +15,7 @@ use codex_harness_nexus_wire::matrix_file::{Matrix, MatrixFile};
 use harness::{Flow, Offset, SessionId, State, Tokens, Transcripts};
 use loom::{Aspect, Domain, Faculty, ThreadName};
 use serde_json::json;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::channel;
@@ -98,6 +99,9 @@ impl Place {
                 self.state().display()
             ))
             .stdin(Stdio::null())
+            // A group of its own, so that its Nexus and its translator are
+            // ended with it.
+            .process_group(0)
             .stdout(file.try_clone().expect("a log"))
             .stderr(file)
             .spawn()
@@ -120,6 +124,11 @@ impl Pair {
 
 impl Drop for Pair {
     fn drop(&mut self) {
+        let group = format!("-{}", self.child.id());
+        let _ = Command::new("kill")
+            .args(["-KILL", "--", &group])
+            .stderr(Stdio::null())
+            .status();
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

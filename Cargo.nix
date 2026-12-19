@@ -471,7 +471,7 @@ rec {
       };
       "codex-harness-nexus-tests" = rec {
         crateName = "codex-harness-nexus-tests";
-        version = "0.3.4";
+        version = "0.3.5";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         libName = "codex_harness_nexus_tests";

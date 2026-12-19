@@ -1,5 +1,18 @@
 # Upgrades
 
+## 0.3.5 — the pair's whole process group is ended
+
+No greeting moves, and no pin: still `86308d0`. `tests/process.rs` started
+the `codex-harness-pair` launcher and killed only it, so the Nexus and its
+translator it had started outlived a test. Each pair now starts in a process
+group of its own (`process_group(0)`), and `Pair`'s drop kills the whole group
+with `kill -KILL -- -PID` before it kills and waits for the launcher; a pair
+that ended on its own, one that was ended by a failed assertion and one that
+was dropped are all cleared. As in message-nexus-tests. Nothing else in the
+repository starts a process that outlives its test: `src/lib.rs` starts
+threads only, and the one other `Command` (`tests/configuration.rs`) runs to
+its end. 144 tests, as before.
+
 ## 0.3.4 — the tests of Codex Harness Nexus 1.2.7
 
 Follows the code's 1.2.7 (harness-nexus 1.6.0): a socket reached but slow
