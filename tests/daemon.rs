@@ -1538,15 +1538,19 @@ fn a_subscription_opens_on_every_session_and_carries_each_change() {
             5,
         ))
         .unwrap();
-    // Both changes of the one session, told before the subscriber took
-    // either: it is given the newest alone.
-    let Output::Changed(changed) = next() else {
-        panic!("a change");
-    };
-    assert_eq!(
-        (changed.state, changed.tokens),
-        (State::Flowing(Flow::Working), Tokens(7))
-    );
+    // The Nexus tells each event's change in turn, and a subscriber is given
+    // the newest of a session, never a missed newest: it may take the first
+    // change (Working, Tokens(0)) before the second is told, or the second
+    // alone. So it reads until the session is Working with 7 tokens.
+    // A change that never comes fails `next` on its timeout.
+    loop {
+        let Output::Changed(changed) = next() else {
+            panic!("a change");
+        };
+        if (changed.state, changed.tokens) == (State::Flowing(Flow::Working), Tokens(7)) {
+            break;
+        }
+    }
     fixture
         .followed
         .send(events(vec![Event::TurnEnded], 9))

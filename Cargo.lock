@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-nexus-tests"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "capsule-contract",
  "codex-harness-contract",

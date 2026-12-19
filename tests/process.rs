@@ -128,19 +128,26 @@ impl Pair {
 impl Pair {
     /// Ends the pair's whole group, as the translator's own contract crate
     /// ends the group of a process it started: one `killpg`, then the wait
-    /// for the pair's own process. A group already gone (`ESRCH`) has nothing
-    /// left to end; any other failure is told.
+    /// for the pair's own process, whatever `killpg` answered. A group already
+    /// gone (`ESRCH`) has nothing left to end; any other failure is told.
     fn ended(&mut self) -> Result<(), String> {
         let group = i32::try_from(self.child.id())
             .map_err(|error| format!("the pair's process id is not a group: {error}"))?;
-        match killpg(Pid::from_raw(group), Signal::SIGKILL) {
-            Ok(()) | Err(Errno::ESRCH) => {}
-            Err(errno) => return Err(format!("killpg of the pair's group {group}: {errno}")),
-        }
-        self.child
+        let ended = match killpg(Pid::from_raw(group), Signal::SIGKILL) {
+            Ok(()) | Err(Errno::ESRCH) => Ok(()),
+            Err(errno) => Err(format!("killpg of the pair's group {group}: {errno}")),
+        };
+        // The leader is reaped whatever killpg answered.
+        let waited = self
+            .child
             .wait()
             .map(|_| ())
-            .map_err(|error| format!("the wait for the pair's process {group}: {error}"))
+            .map_err(|error| format!("the wait for the pair's process {group}: {error}"));
+        match (ended, waited) {
+            (Ok(()), Ok(())) => Ok(()),
+            (Err(failure), Ok(())) | (Ok(()), Err(failure)) => Err(failure),
+            (Err(first), Err(second)) => Err(format!("{first}; {second}")),
+        }
     }
 }
 

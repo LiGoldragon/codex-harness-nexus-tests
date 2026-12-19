@@ -1,9 +1,28 @@
 # Upgrades
 
+## 0.4.1 — the audit 98s8's findings 1, 3 and 4
+
+No greeting moves, and no pin: still `04885fe`. Tests and notes only.
+
+- **Finding 1: the subscription test no longer races.**
+  `a_subscription_opens_on_every_session_and_carries_each_change` took the
+  first `Changed` after one `Followed` of two events and asserted it was
+  `(Working, Tokens(7))`; the Nexus tells each event's change in turn, and
+  the subscriber can take the first (`Working`, `Tokens(0)`) before the
+  second is put. It now reads `Changed` values until the session is `Working`
+  with 7 tokens, within the test's timeout, and asserts that state is
+  reached; what the Nexus promises is the newest, never a missed newest.
+- **Finding 3:** the 0.4.0 entry named the translator as 0.14.1, which no lock
+  holds; it now says sub-crates at `ff0629a`, root 0.14.0 at `6c878ba`.
+- **Finding 4:** `Pair`'s end now reaps the pair's leader (`child.wait()`)
+  whatever `killpg` answers; a `killpg` failure and a wait failure are still
+  told on standard error.
+- Cargo.lock and Cargo.nix are regenerated for the version.
+
 ## 0.4.0 — the tests of Codex Harness Nexus 1.3.0: the repin of 82n3, and the pair's group ended with killpg
 
 Follows the code's 1.3.0 (ethos-zero 52.0.1, signal 18, nexus 0.18, translator
-0.14.1). **Both greetings move**, and the tests pin the new values; 147 tests
+sub-crates at `ff0629a`, root 0.14.0 at `6c878ba`). **Both greetings move**, and the tests pin the new values; 147 tests
 (144 before: two more in `tests/contract.rs`, one in `tests/process.rs`).
 
 | Greeting | 0.3.6 (1.2.8) | 0.4.0 (1.3.0) |
