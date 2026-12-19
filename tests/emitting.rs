@@ -341,7 +341,7 @@ fn the_loaded_threads_are_listed_page_after_page() {
 #[test]
 fn a_message_goes_out_as_its_datom_in_one_text_item() {
     let fake = codex();
-    let message = message::signal::Message::Notice("The fix is landed.".into());
+    let message = codex_harness_nexus_tests::notice("The fix is landed.");
     assert_eq!(
         TurnStart_Data {
             server: fake.server(),
@@ -356,7 +356,7 @@ fn a_message_goes_out_as_its_datom_in_one_text_item() {
         vec![(
             "turn/start".to_owned(),
             json!({ "threadId": "abc", "input": [{
-                "type": "text", "text": "Notice.«The fix is landed.»", "text_elements": [] }] })
+                "type": "text", "text": "Notice.{\n  { Test\n    Somatic.Code }\n  r1\n  «The fix is landed.» }", "text_elements": [] }] })
         )]
     );
 }
@@ -489,7 +489,7 @@ fn a_refusal_is_the_emissions_own_outcome_with_codexs_code() {
         TurnStart_Data {
             server: server.clone(),
             session_id: session("abc"),
-            message: message::signal::Message::Notice("x".into()),
+            message: codex_harness_nexus_tests::notice("x"),
         }
         .emit(),
         Ok(Sending_Data::Unsent(-32600))

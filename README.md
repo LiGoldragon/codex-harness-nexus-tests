@@ -1,7 +1,7 @@
 # Codex Harness Nexus tests
 
 The tests of the [Codex Harness Nexus](https://github.com/LiGoldragon/codex-harness-nexus)
-1.2.4, apart from its code. They run through the public surface of its crates
+1.2.5, apart from its code. They run through the public surface of its crates
 (`codex-harness-contract`, `codex-harness-nexus-wire`, `codex-harness-nexus`,
 `codex-harness-nexus-translator`), taken by git at the one rev the workspace
 pins, and through the Codex Harness package built from that same rev. Each
@@ -13,10 +13,10 @@ This branch, `notion-harness`, holds the tests of the 1.2 line alone. The
 scenarios of the old line (its hooks, its store and its pair) stay on `main`.
 
 The pin is written in the workspace dependencies of `Cargo.toml`. The four
-codex-harness-nexus crates are taken by git at `8083f4b`, the commit of 1.2.4
+codex-harness-nexus crates are taken by git at `8592cec`, the commit of 1.2.5
 on that repository's `notion-harness` branch. The shared libraries (the
-Capsule's contract, the Loom and the message contract at capsule-nexus
-`7710542`, the harness library at `1baa0d9`, signal, nexus, translator,
+Capsule's contract at capsule-nexus `e2edf14`, the Loom and the message
+contract at message-nexus `2192306`, the harness library at `1baa0d9`, signal, nexus, translator,
 datom-codec) are pinned at the revs the codex-harness-nexus repository holds.
 
 A new codex-harness-nexus commit is tested by changing that rev, then

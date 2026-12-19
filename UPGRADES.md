@@ -1,5 +1,32 @@
 # Upgrades
 
+## 0.3.2 — the tests of Codex Harness Nexus 1.2.5
+
+The Codex Harness Nexus takes the real Message and Loom library, from
+message-nexus (`2192306`), and the Capsule at capsule-nexus 1.2.4 (`e2edf14`),
+in place of the capsule-nexus stand-ins. The tests' own capsule, loom and
+message pins move to the same revs. The one `Message` is
+`Message.[ Order.Letter Question.Letter Verbatim.Letter Paraphrased.Letter
+Notice.Letter Result.Letter ]`, `Letter.{ Sender RequestId String }`.
+
+| Greeting | 0.3.1 | tested |
+|---|---|---|
+| public socket | `2931359523892457800` | `8241496181835172281` |
+| meta socket | `4752401567656786409` | `-9000598215315280011` |
+
+- `tests/contract.rs`: the two greetings are the new ones.
+- `src/lib.rs`: `notice(text)` is the one Notice the scenarios send, a Letter
+  from `{ Test Somatic.Code }` answering `r1`. `tests/daemon.rs`,
+  `tests/emitting.rs` and `tests/datoms.rs` send it where they sent
+  `Notice.String`; the datom of a Send reads `Notice.{ { Test Somatic.Code }
+  r1 «The fix is landed.» }`, and a turn's text is that datom written in
+  Datom's layout (`tests/emitting.rs`).
+- `proof/live-codex.sh`: its two Sends carry a Letter.
+- Pins: capsule-nexus `e2edf14` (capsule), message-nexus `2192306` (loom,
+  message). The codex-harness-nexus crates are pinned to `8592cec`, the commit of
+  1.2.5 on that repository's `notion-harness` branch (the 1.2.4 pin,
+  `8083f4b`, is replaced).
+
 ## 0.3.1 — the tests of Codex Harness Nexus 1.2.4
 
 Holds the scenarios of x9rw, the fix audit's N5 and N9 to N13, on

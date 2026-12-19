@@ -219,13 +219,13 @@ rec {
       };
       "capsule-contract" = rec {
         crateName = "capsule-contract";
-        version = "1.2.3";
+        version = "1.2.4";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "771054274df7f9db54821b210bb540376fe40eb3";
-          sha256 = "0mkzz0qrysmvq23blh0n4ys3xpk6afqy1h7imm21qy4k5nrnb4nl";
+          rev = "e2edf143424337cc974f2da8ff99a016830988f7";
+          sha256 = "1hksmyl16297zyplxy1vpyra8cbh75pfpiwb1xw4y92yvh0kzhq3";
         };
         libName = "capsule";
         dependencies = [
@@ -302,13 +302,13 @@ rec {
       };
       "codex-harness-contract" = rec {
         crateName = "codex-harness-contract";
-        version = "1.2.4";
+        version = "1.2.5";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
-          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
+          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
+          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
         };
         libName = "codex_harness";
         dependencies = [
@@ -403,14 +403,14 @@ rec {
       };
       "codex-harness-nexus" = rec {
         crateName = "codex-harness-nexus";
-        version = "1.2.4";
+        version = "1.2.5";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
-          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
+          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
+          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
         };
         libName = "codex_harness_nexus";
         dependencies = [
@@ -471,7 +471,7 @@ rec {
       };
       "codex-harness-nexus-tests" = rec {
         crateName = "codex-harness-nexus-tests";
-        version = "0.3.1";
+        version = "0.3.2";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         libName = "codex_harness_nexus_tests";
@@ -580,14 +580,14 @@ rec {
       };
       "codex-harness-nexus-translator" = rec {
         crateName = "codex-harness-nexus-translator";
-        version = "1.2.4";
+        version = "1.2.5";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
-          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
+          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
+          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
         };
         libName = "codex_harness_translator";
         dependencies = [
@@ -634,13 +634,13 @@ rec {
       };
       "codex-harness-nexus-wire" = rec {
         crateName = "codex-harness-nexus-wire";
-        version = "1.2.4";
+        version = "1.2.5";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
-          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
+          rev = "8592cec19e9b50cc0f3ee02f0a88b68b283849b2";
+          sha256 = "184ca8k3m09kg2vj0n9hk21j5vkyk0z9pyc2ws24r4hbd6cfic9s";
         };
         libName = "codex_harness_nexus_wire";
         dependencies = [
@@ -1231,13 +1231,13 @@ rec {
       };
       "loom" = rec {
         crateName = "loom";
-        version = "1.2.3";
+        version = "1.2.0";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
-          url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "771054274df7f9db54821b210bb540376fe40eb3";
-          sha256 = "0mkzz0qrysmvq23blh0n4ys3xpk6afqy1h7imm21qy4k5nrnb4nl";
+          url = "https://github.com/LiGoldragon/message-nexus";
+          rev = "2192306ef1e1ab3716307fce382aa509b62f86fa";
+          sha256 = "1gpjqnb0zi0fa5hslq0gbc6v802ym805kjsxvrac9lnpmgxpbkb3";
         };
         dependencies = [
           {
@@ -1306,19 +1306,28 @@ rec {
       };
       "message" = rec {
         crateName = "message";
-        version = "1.2.3";
+        version = "0.1.0";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
-          url = "https://github.com/LiGoldragon/capsule-nexus";
-          rev = "771054274df7f9db54821b210bb540376fe40eb3";
-          sha256 = "0mkzz0qrysmvq23blh0n4ys3xpk6afqy1h7imm21qy4k5nrnb4nl";
+          url = "https://github.com/LiGoldragon/message-nexus";
+          rev = "2192306ef1e1ab3716307fce382aa509b62f86fa";
+          sha256 = "1gpjqnb0zi0fa5hslq0gbc6v802ym805kjsxvrac9lnpmgxpbkb3";
         };
         dependencies = [
           {
             name = "datom-codec";
             packageId = "datom-codec";
             optional = true;
+          }
+          {
+            name = "loom";
+            packageId = "loom";
+          }
+          {
+            name = "nexus";
+            packageId = "nexus";
+            usesDefaultFeatures = false;
           }
           {
             name = "protos";
@@ -1338,7 +1347,7 @@ rec {
           }
         ];
         features = {
-          "datom" = [ "dep:datom-codec" "dep:protos" "signal/datom" ];
+          "datom" = [ "dep:datom-codec" "dep:protos" "loom/datom" "signal/datom" "nexus/datom" ];
         };
         resolvedDefaultFeatures = [ "datom" "default" ];
       };

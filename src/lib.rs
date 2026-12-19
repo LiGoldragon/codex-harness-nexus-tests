@@ -26,6 +26,21 @@ pub fn package_binary(name: &str) -> PathBuf {
     PathBuf::from(package).join("bin").join(name)
 }
 
+/// The Notice a test sends: its text in a Letter from the thread
+/// `{ Test Somatic.Code }`, answering the request `r1`.
+pub fn notice(text: &str) -> message::signal::Message {
+    use loom::{Aspect, Domain, Faculty, ThreadName};
+    use message::signal::{Letter, Message, RequestId, Sender};
+    Message::Notice(Letter {
+        sender: Sender(ThreadName {
+            domain: Domain("Test".into()),
+            aspect: Aspect::Somatic(Faculty("Code".into())),
+        }),
+        request_id: RequestId("r1".into()),
+        string: text.into(),
+    })
+}
+
 /// One scenario's directory: made empty when the scenario begins, and removed
 /// with everything in it when the sandbox is dropped. Its name holds the
 /// scenario's label and the test process's id, so no two scenarios, and no

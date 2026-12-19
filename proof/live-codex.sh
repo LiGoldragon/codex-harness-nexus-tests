@@ -123,7 +123,7 @@ ask codex-harness "Start.{ { Proof Somatic.Code } Luna.Low $directory }"
 [[ $reply == Unlaunchable ]] || { echo "a Start of a model with no Latest was not Unlaunchable" >&2; exit 1; }
 ask codex-harness List
 [[ $(grep -o 'Somatic.Code' <<<"$reply" | wc -l) -eq 1 ]] || { echo "the Unlaunchable Start kept a session" >&2; exit 1; }
-ask codex-harness "Send.{ $session Notice.«The fix is landed. Answer with the one word: ready» }"
+ask codex-harness "Send.{ $session Notice.{ { Test Somatic.Code } r1 «The fix is landed. Answer with the one word: ready» } }"
 if [[ -n ${CODEX_LOGIN_FROM:-} ]]; then
   # Logged in, the turn runs: wait until Subscribe tells it rested.
   rested=
@@ -143,7 +143,7 @@ fi
 ask codex-harness "Interrupt.$session"
 ask codex-harness "HarnessReset.$session"
 ask codex-harness "Stop.$session"
-ask codex-harness "Send.{ $session Notice.«Still there?» }"
+ask codex-harness "Send.{ $session Notice.{ { Test Somatic.Code } r1 «Still there?» } }"
 # A harness that is down is reset at once: nothing is done.
 ask codex-harness "HarnessReset.$session"
 [[ $reply == Reset ]] || { echo "the HarnessReset of a session whose harness is down was not Reset" >&2; exit 1; }

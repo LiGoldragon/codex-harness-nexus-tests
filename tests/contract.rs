@@ -11,11 +11,11 @@ use signal::{ContractDigest, Contracted, Handshake, HandshakeReceipt};
 fn both_sockets_greet_the_release_peer() {
     assert_eq!(
         codex_harness::signal::Input::greeting().contract_digest,
-        ContractDigest(2_931_359_523_892_457_800)
+        ContractDigest(8_241_496_181_835_172_281)
     );
     assert_eq!(
         codex_harness::meta::Input::greeting().contract_digest,
-        ContractDigest(4_752_401_567_656_786_409)
+        ContractDigest(-9_000_598_215_315_280_011)
     );
 }
 

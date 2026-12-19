@@ -641,7 +641,7 @@ fn every_input_that_names_a_session_not_kept_is_unknown() {
         Input::Interrupt(nobody.clone()),
         Input::Send(Send_Data {
             session_id: nobody,
-            message: message::signal::Message::Notice("x".into()),
+            message: codex_harness_nexus_tests::notice("x"),
         }),
     ] {
         assert_eq!(input.answer(&fixture.codex), Output::Unknown, "{input:?}");
@@ -787,7 +787,7 @@ fn a_session_whose_harness_is_down_is_sent_and_interrupted_nothing() {
     let fixture = started_fixture("down", vec![stopped()]);
     Input::Stop(session("s1")).answer(&fixture.codex);
     let before = fixture.scripted.asked().len();
-    let message = message::signal::Message::Notice("The fix is landed.".into());
+    let message = codex_harness_nexus_tests::notice("The fix is landed.");
     assert_eq!(
         Input::Send(Send_Data {
             session_id: session("s1"),
@@ -815,7 +815,7 @@ fn send_and_interrupt_carry_their_emission_and_codexs_refusal() {
             Err(Unobserved::Unanswered),
         ],
     );
-    let message = message::signal::Message::Notice("The fix is landed.".into());
+    let message = codex_harness_nexus_tests::notice("The fix is landed.");
     let send = Input::Send(Send_Data {
         session_id: session("s1"),
         message: message.clone(),
@@ -1172,7 +1172,7 @@ fn a_follow_that_goes_unanswered_takes_its_session_down_and_publishes_it() {
     assert_eq!(
         Input::Send(Send_Data {
             session_id: session("s1"),
-            message: message::signal::Message::Notice("anything".into()),
+            message: codex_harness_nexus_tests::notice("anything"),
         })
         .answer(&fixture.codex),
         Output::Down
@@ -2290,7 +2290,7 @@ fn a_follow_that_ends_unfollowed_is_followed_again_by_a_harness_reset_kept() {
 fn notice() -> Send_Data {
     Send_Data {
         session_id: session("s1"),
-        message: message::signal::Message::Notice("The fix is landed.".into()),
+        message: codex_harness_nexus_tests::notice("The fix is landed."),
     }
 }
 

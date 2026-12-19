@@ -47,10 +47,12 @@ fn the_inputs_of_the_notion_are_read() {
         })
     );
     assert_eq!(
-        read::<Input>(&format!("Send.{{ {SESSION} Notice.«The fix is landed.» }}")),
+        read::<Input>(&format!(
+            "Send.{{ {SESSION} Notice.{{ {{ Test Somatic.Code }} r1 «The fix is landed.» }} }}"
+        )),
         Input::Send(Send_Data {
             session_id: session(SESSION),
-            message: message::signal::Message::Notice("The fix is landed.".into()),
+            message: codex_harness_nexus_tests::notice("The fix is landed."),
         })
     );
     assert_eq!(read::<Input>("List"), Input::List);
