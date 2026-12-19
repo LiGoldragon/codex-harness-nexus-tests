@@ -78,8 +78,8 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "codex-harness-contract"
-version = "1.2.1"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=63c60da76cbc7dde93a8851247c085b6280e2c5c#63c60da76cbc7dde93a8851247c085b6280e2c5c"
+version = "1.2.4"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=8083f4b06bad5fa34fb7bb944973636d809ba858#8083f4b06bad5fa34fb7bb944973636d809ba858"
 dependencies = [
  "capsule-contract",
  "datom-codec",
@@ -100,8 +100,8 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-nexus"
-version = "1.2.1"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=63c60da76cbc7dde93a8851247c085b6280e2c5c#63c60da76cbc7dde93a8851247c085b6280e2c5c"
+version = "1.2.4"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=8083f4b06bad5fa34fb7bb944973636d809ba858#8083f4b06bad5fa34fb7bb944973636d809ba858"
 dependencies = [
  "capsule-contract",
  "codex-harness-contract",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-nexus-tests"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "capsule-contract",
  "codex-harness-contract",
@@ -142,8 +142,8 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-nexus-translator"
-version = "1.2.1"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=63c60da76cbc7dde93a8851247c085b6280e2c5c#63c60da76cbc7dde93a8851247c085b6280e2c5c"
+version = "1.2.4"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=8083f4b06bad5fa34fb7bb944973636d809ba858#8083f4b06bad5fa34fb7bb944973636d809ba858"
 dependencies = [
  "codex-harness-contract",
  "codex-harness-nexus-wire",
@@ -156,8 +156,8 @@ dependencies = [
 
 [[package]]
 name = "codex-harness-nexus-wire"
-version = "1.2.1"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=63c60da76cbc7dde93a8851247c085b6280e2c5c#63c60da76cbc7dde93a8851247c085b6280e2c5c"
+version = "1.2.4"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=8083f4b06bad5fa34fb7bb944973636d809ba858#8083f4b06bad5fa34fb7bb944973636d809ba858"
 dependencies = [
  "capsule-contract",
  "codex-harness-contract",

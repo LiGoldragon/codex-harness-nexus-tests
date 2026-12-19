@@ -1,8 +1,10 @@
 //! The Codex Harness Nexus's bodies, through the public surface of
 //! `codex-harness-nexus`: the Matrix answering the public and the meta signal
-//! over an emitter that answers from a script and keeps what it was asked,
-//! its loops read through `Codex::sessions_followed`. Each scenario keeps its
-//! Matrix file in a sandbox of its own.
+//! over an emitter that answers from a script and keeps what it was asked.
+//! What the Nexus holds is read as it tells it, through its own Signal (a
+//! Subscribe opens on every session as it is, a List asks Codex) and its
+//! Matrix file; what its loops do is read in the Follows they emit. Each
+//! scenario keeps its Matrix file in a sandbox of its own.
 
 use capsule::signal::{
     Directory, Latest, Latests, Milliseconds, Model, ModelId, QuintupleEffort, SextupleEffort,
@@ -35,11 +37,42 @@ use std::time::Duration;
 
 /// An emitter that answers from a script and keeps what it was asked. A
 /// Follow is answered when the test sends its answer, and a Follow whose
-/// sender is gone is unobserved.
+/// sender is gone is unobserved. Every other emission is answered by the
+/// first answer scripted that is of its kind, or that tells it unobserved;
+/// one of the kind the gate holds is answered once the gate opens. What was
+/// answered is kept in the order it was answered, which is the order Codex
+/// did it in.
 struct Scripted {
     asked: Mutex<Vec<Emission>>,
+    answered: Mutex<Vec<Emission>>,
     answers: Mutex<VecDeque<Result<Outcome, Unobserved>>>,
-    follows: Mutex<Receiver<Following_Data>>,
+    follows: Mutex<Receiver<Result<Following_Data, Unobserved>>>,
+    gate: Mutex<Option<Gate>>,
+}
+
+/// What holds the answer of one emission of a kind until the test opens it:
+/// the emission is asked, and waits.
+struct Gate {
+    holds: fn(&Emission) -> bool,
+    open: Receiver<()>,
+}
+
+/// Whether an answer scripted is one an emission can be answered with: of
+/// its kind, or no outcome at all.
+fn answers(answer: &Result<Outcome, Unobserved>, emission: &Emission) -> bool {
+    matches!(
+        (emission, answer),
+        (_, Err(_))
+            | (Emission::ThreadStart(_), Ok(Outcome::Starting(_)))
+            | (Emission::ThreadUnload(_), Ok(Outcome::Stopping(_)))
+            | (Emission::ThreadResume(_), Ok(Outcome::Resuming(_)))
+            | (Emission::ThreadArchive(_), Ok(Outcome::Ending(_)))
+            | (Emission::LoadedList(_), Ok(Outcome::Listing(_)))
+            | (Emission::TurnStart(_), Ok(Outcome::Sending(_)))
+            | (Emission::TurnInterrupt(_), Ok(Outcome::Interrupting(_)))
+            | (Emission::RateLimitsRead(_), Ok(Outcome::Metering(_)))
+            | (Emission::ResetConsume(_), Ok(Outcome::Redeeming(_)))
+    )
 }
 
 /// The script, handed to the Nexus as its emitter.
@@ -52,16 +85,55 @@ impl Emitter for ScriptedEmitter {
         if let Emission::Follow(_) = emission {
             let follows = script.follows.lock().unwrap();
             return match follows.recv() {
-                Ok(followed) => Ok(Outcome::Following(followed)),
+                Ok(followed) => followed.map(Outcome::Following),
                 Err(_) => Err(Unobserved::Unanswered),
             };
         }
-        script
-            .answers
-            .lock()
-            .unwrap()
-            .pop_front()
-            .expect("an answer was scripted for each emission")
+        let gate = {
+            let mut gate = script.gate.lock().unwrap();
+            match gate.as_ref() {
+                Some(held) if (held.holds)(&emission) => gate.take(),
+                _ => None,
+            }
+        };
+        if let Some(gate) = gate {
+            let _ = gate.open.recv();
+        }
+        let mut answers_left = script.answers.lock().unwrap();
+        let index = answers_left
+            .iter()
+            .position(|answer| answers(answer, &emission))
+            .expect("an answer was scripted for each emission");
+        script.answered.lock().unwrap().push(emission);
+        answers_left.remove(index).unwrap()
+    }
+}
+
+impl Scripted {
+    /// The next emission `holds` takes is answered once the sender returned
+    /// is sent to, or dropped.
+    fn hold(&self, holds: fn(&Emission) -> bool) -> Sender<()> {
+        let (opens, open) = channel();
+        *self.gate.lock().unwrap() = Some(Gate { holds, open });
+        opens
+    }
+}
+
+/// What answers the Follows the Nexus emits, each in turn: its events, Quiet,
+/// or no outcome at all.
+struct Followed(Sender<Result<Following_Data, Unobserved>>);
+
+impl Followed {
+    fn send(
+        &self,
+        followed: Following_Data,
+    ) -> Result<(), std::sync::mpsc::SendError<Result<Following_Data, Unobserved>>> {
+        self.0.send(Ok(followed))
+    }
+
+    /// The next Follow ends with no outcome, as the one given.
+    fn unobserved(&self, unobserved: Unobserved) {
+        self.0.send(Err(unobserved)).unwrap();
     }
 }
 
@@ -97,7 +169,7 @@ type Nexus = Codex<ScriptedEmitter>;
 struct Fixture {
     codex: Nexus,
     scripted: Arc<Scripted>,
-    followed: Sender<Following_Data>,
+    followed: Followed,
     sandbox: Sandbox,
 }
 
@@ -198,8 +270,10 @@ fn fixture_from(label: &str, answers: Vec<Result<Outcome, Unobserved>>, matrix: 
     let (followed, follows) = channel();
     let scripted = Arc::new(Scripted {
         asked: Mutex::new(Vec::new()),
+        answered: Mutex::new(Vec::new()),
         answers: Mutex::new(answers.into()),
         follows: Mutex::new(follows),
+        gate: Mutex::new(None),
     });
     let codex = Codex::new(
         matrix,
@@ -210,7 +284,7 @@ fn fixture_from(label: &str, answers: Vec<Result<Outcome, Unobserved>>, matrix: 
     Fixture {
         codex,
         scripted,
-        followed,
+        followed: Followed(followed),
         sandbox,
     }
 }
@@ -259,10 +333,38 @@ fn eventually(what: &str, condition: impl Fn() -> bool) {
     panic!("it never came to pass: {what}");
 }
 
+/// Every session kept, as the Nexus tells it through its own Signal: what a
+/// Subscribe opens on.
+fn observed(codex: &Nexus) -> Vec<Observed> {
+    match Input::Subscribe.answer(codex) {
+        Output::Subscribed(sessions) => sessions,
+        other => panic!("a subscription: {other:?}"),
+    }
+}
+
+/// The Matrix as the Nexus last kept it in its file.
+fn written(fixture: &Fixture) -> Matrix {
+    MatrixFile::in_state(fixture.sandbox.path())
+        .read()
+        .expect("the Matrix file")
+}
+
+/// Waits a while, then says whether the Nexus emitted no more Follows than
+/// `count`: a loop that ended emits none.
+fn follows_stay(fixture: &Fixture, count: usize) -> bool {
+    std::thread::sleep(Duration::from_millis(50));
+    fixture.scripted.follows().len() == count
+}
+
+/// What Codex answers a `LoadedList` with: the sessions loaded on it.
+fn loaded(ids: &[&str]) -> Result<Outcome, Unobserved> {
+    Ok(Outcome::Listing(Listing_Data::Loaded(
+        ids.iter().map(|id| session(id)).collect(),
+    )))
+}
+
 fn state_of(fixture: &Fixture, id: &str) -> Option<State> {
-    fixture
-        .codex
-        .observed()
+    observed(&fixture.codex)
         .into_iter()
         .find(|observed| observed.session_id == session(id))
         .map(|observed| observed.state)
@@ -303,7 +405,7 @@ fn start_emits_the_thread_then_follows_from_the_start_and_keeps_the_session() {
         }]
     );
     assert_eq!(
-        fixture.codex.observed(),
+        observed(&fixture.codex),
         vec![Observed {
             session_id: session("s1"),
             thread_name: thread_name(),
@@ -314,10 +416,15 @@ fn start_emits_the_thread_then_follows_from_the_start_and_keeps_the_session() {
         }]
     );
     // The Matrix is kept whole where it lives, before the answer.
-    let kept = MatrixFile::in_state(fixture.sandbox.path())
-        .read()
-        .expect("the file");
-    assert_eq!(kept, fixture.codex.matrix());
+    let kept = written(&fixture);
+    assert_eq!(
+        kept.sessions
+            .0
+            .iter()
+            .map(|kept| kept.observed.clone())
+            .collect::<Vec<_>>(),
+        observed(&fixture.codex)
+    );
     assert_eq!(kept.sessions.0[0].socket, socket("/run/codex.sock"));
     assert_eq!(kept.sessions.0[0].directory, Directory("/work".into()));
 }
@@ -335,7 +442,7 @@ fn a_start_of_a_model_with_no_latest_is_unlaunchable_and_makes_no_emission() {
     );
     assert!(fixture.scripted.asked().is_empty());
     assert!(fixture.scripted.follows().is_empty());
-    assert!(fixture.codex.observed().is_empty());
+    assert!(observed(&fixture.codex).is_empty());
     // The other models are launched all the same.
     let other = fixture_of(
         "launchable-start",
@@ -385,7 +492,12 @@ fn a_resume_or_a_harness_reset_of_a_model_with_no_latest_is_unlaunchable_and_mak
             );
         }
         assert!(fixture.scripted.asked().is_empty());
-        assert!(fixture.codex.matrix().resets.0.is_empty());
+        // Nothing is kept: the file is not written at all.
+        assert!(!fixture
+            .sandbox
+            .path()
+            .join(codex_harness_nexus_wire::MATRIX_FILE_NAME)
+            .exists());
     }
 }
 
@@ -414,8 +526,8 @@ fn a_harness_reset_of_a_session_whose_harness_is_down_is_reset_with_no_latest_lo
         Output::Unlaunchable
     );
     assert!(fixture.scripted.asked().is_empty());
-    assert!(fixture.codex.matrix().resets.0.is_empty());
-    assert_eq!(fixture.codex.observed()[0].presence, Presence::Down);
+    assert!(written(&fixture).resets.0.is_empty());
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Down);
 }
 
 #[test]
@@ -461,7 +573,7 @@ fn a_start_codex_refuses_keeps_nothing_and_follows_nothing() {
         Input::Start(start()).answer(&fixture.codex),
         Output::Refused(-32600)
     );
-    assert!(fixture.codex.observed().is_empty());
+    assert!(observed(&fixture.codex).is_empty());
     assert!(fixture.scripted.follows().is_empty());
 }
 
@@ -472,7 +584,7 @@ fn an_emission_that_went_unobserved_is_the_answer() {
         Input::Start(start()).answer(&fixture.codex),
         Output::Unobserved(Unobserved::Unanswered)
     );
-    assert!(fixture.codex.observed().is_empty());
+    assert!(observed(&fixture.codex).is_empty());
 }
 
 #[test]
@@ -489,9 +601,9 @@ fn adopt_follows_from_the_start_and_keeps_the_session_down_on_the_server_configu
     eventually("its Follow", || fixture.scripted.follows().len() == 1);
     assert_eq!(fixture.scripted.follows()[0].offset, Offset(0));
     assert!(fixture.scripted.asked().is_empty());
-    let observed = fixture.codex.observed();
-    assert_eq!(observed[0].presence, Presence::Down);
-    assert_eq!(observed[0].state, State::Dry);
+    let adopted = observed(&fixture.codex);
+    assert_eq!(adopted[0].presence, Presence::Down);
+    assert_eq!(adopted[0].state, State::Dry);
     // Its transcript is read, and its state with it: a session that
     // worked and rested, whose harness is down, is Rested.
     fixture
@@ -508,8 +620,10 @@ fn adopt_follows_from_the_start_and_keeps_the_session_down_on_the_server_configu
     eventually("its state read", || {
         state_of(&fixture, "old") == Some(State::Flowing(Flow::Rested))
     });
-    assert_eq!(fixture.codex.observed()[0].tokens, Tokens(131_540));
-    assert_eq!(fixture.codex.matrix().sessions.0[0].offset, Offset(900));
+    assert_eq!(observed(&fixture.codex)[0].tokens, Tokens(131_540));
+    // Its rows wrote no file: it is written as it was adopted, and a Nexus
+    // that starts from it reads them again.
+    assert_eq!(written(&fixture).sessions.0[0].offset, Offset(0));
     // The harness is down: it is followed no more.
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(fixture.scripted.follows().len(), 1);
@@ -548,7 +662,7 @@ fn each_event_the_rollout_tells_moves_the_state_and_the_tokens_and_the_offset_is
     eventually("working", || {
         state_of(&fixture, "s1") == Some(State::Flowing(Flow::Working))
     });
-    assert_eq!(fixture.codex.observed()[0].tokens, Tokens(48_210));
+    assert_eq!(observed(&fixture.codex)[0].tokens, Tokens(48_210));
     // The next Follow is from the offset that was kept.
     eventually("the second Follow", || {
         fixture.scripted.follows().len() == 2
@@ -563,15 +677,10 @@ fn each_event_the_rollout_tells_moves_the_state_and_the_tokens_and_the_offset_is
     });
     eventually("the third Follow", || fixture.scripted.follows().len() == 3);
     assert_eq!(fixture.scripted.follows()[2].offset, Offset(200));
-    assert_eq!(
-        MatrixFile::in_state(fixture.sandbox.path())
-            .read()
-            .unwrap()
-            .sessions
-            .0[0]
-            .offset,
-        Offset(200)
-    );
+    // A row writes no file: the session is written as it was started.
+    let kept = written(&fixture);
+    assert_eq!(kept.sessions.0[0].offset, Offset(0));
+    assert_eq!(kept.sessions.0[0].observed.state, State::Dry);
 }
 
 #[test]
@@ -591,10 +700,19 @@ fn work_in_flight_is_kept_with_the_session() {
     eventually("waiting", || {
         state_of(&fixture, "s1") == Some(State::Flowing(Flow::Waiting))
     });
+    // A row writes no file; a reset kept does, the Matrix whole, the work
+    // in flight with it.
+    assert!(written(&fixture).sessions.0[0].work_id_vector.is_empty());
     assert_eq!(
-        fixture.codex.matrix().sessions.0[0].work_id_vector,
+        Input::HarnessReset(session("s1")).answer(&fixture.codex),
+        Output::Reset
+    );
+    let kept = written(&fixture);
+    assert_eq!(
+        kept.sessions.0[0].work_id_vector,
         vec![harness::WorkId("b1".into())]
     );
+    assert_eq!(kept.resets.0, vec![session("s1")]);
 }
 
 #[test]
@@ -619,9 +737,9 @@ fn stop_unloads_the_thread_and_the_session_is_down_and_rests() {
             session_id: session("s1"),
         })
     );
-    let observed = fixture.codex.observed();
-    assert_eq!(observed[0].presence, Presence::Down);
-    assert_eq!(observed[0].state, State::Flowing(Flow::Rested));
+    let stopped = observed(&fixture.codex);
+    assert_eq!(stopped[0].presence, Presence::Down);
+    assert_eq!(stopped[0].state, State::Flowing(Flow::Rested));
     // The Follow that was outstanding answers late, and is dropped
     // unread: what it told is read again from the offset kept.
     fixture
@@ -630,7 +748,7 @@ fn stop_unloads_the_thread_and_the_session_is_down_and_rests() {
         .unwrap();
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(state_of(&fixture, "s1"), Some(State::Flowing(Flow::Rested)));
-    assert_eq!(fixture.codex.matrix().sessions.0[0].offset, Offset(10));
+    assert_eq!(written(&fixture).sessions.0[0].offset, Offset(10));
     assert_eq!(fixture.scripted.follows().len(), 2);
 }
 
@@ -657,7 +775,7 @@ fn resume_brings_the_thread_up_again_and_follows_from_the_offset_kept() {
             model_id: ModelId("Astra(Low)-id".into()),
         })
     );
-    assert_eq!(fixture.codex.observed()[0].presence, Presence::Up);
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Up);
     eventually("the Follow after it", || {
         fixture.scripted.follows().len() == 3
     });
@@ -732,9 +850,9 @@ fn a_harness_reset_of_a_session_that_rests_is_done_at_once() {
     assert_eq!(asked.len(), 3);
     assert!(matches!(asked[1], Emission::ThreadUnload(_)));
     assert!(matches!(asked[2], Emission::ThreadResume(_)));
-    assert!(fixture.codex.matrix().resets.0.is_empty());
+    assert!(written(&fixture).resets.0.is_empty());
     // Its harness is up as it was, and its one Follow is still the one.
-    assert_eq!(fixture.codex.observed()[0].presence, Presence::Up);
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Up);
     assert_eq!(fixture.scripted.follows().len(), 1);
 }
 
@@ -753,7 +871,7 @@ fn a_harness_reset_of_a_session_that_works_waits_for_its_next_rested() {
         Output::Reset
     );
     assert_eq!(fixture.scripted.asked().len(), 1);
-    assert_eq!(fixture.codex.matrix().resets.0, vec![session("s1")]);
+    assert_eq!(written(&fixture).resets.0, vec![session("s1")]);
     // The wait is kept where the Matrix is.
     assert_eq!(
         MatrixFile::in_state(fixture.sandbox.path())
@@ -771,7 +889,7 @@ fn a_harness_reset_of_a_session_that_works_waits_for_its_next_rested() {
     let asked = fixture.scripted.asked();
     assert!(matches!(asked[1], Emission::ThreadUnload(_)));
     assert!(matches!(asked[2], Emission::ThreadResume(_)));
-    assert!(fixture.codex.matrix().resets.0.is_empty());
+    assert!(written(&fixture).resets.0.is_empty());
     // Then it is followed again, from where it was read to.
     eventually("the Follow after it", || {
         fixture.scripted.follows().len() == 3
@@ -794,7 +912,7 @@ fn a_harness_reset_of_a_session_whose_harness_is_down_does_nothing() {
         Output::Reset
     );
     assert!(fixture.scripted.asked().is_empty());
-    assert!(fixture.codex.matrix().resets.0.is_empty());
+    assert!(written(&fixture).resets.0.is_empty());
 }
 
 #[test]
@@ -823,7 +941,7 @@ fn end_archives_the_thread_and_the_session_is_kept_no_more() {
             session_id: session("s1"),
         })
     );
-    assert!(fixture.codex.observed().is_empty());
+    assert!(observed(&fixture.codex).is_empty());
     assert!(MatrixFile::in_state(fixture.sandbox.path())
         .read()
         .unwrap()
@@ -890,62 +1008,113 @@ fn list_asks_each_server_a_session_is_kept_on_and_sets_each_presence() {
 }
 
 #[test]
-fn a_server_that_cannot_be_listed_lists_nothing_and_the_others_are_answered() {
-    let fixture = fixture(
-        "list-unlisted",
+fn a_list_tells_every_session_and_only_a_socket_that_cannot_be_reached_puts_its_sessions_down() {
+    // Kept when the Nexus last ran, none followed now.
+    let mut matrix = Matrix::of(configuration());
+    matrix.sessions.0 = vec![
+        kept(
+            "s1",
+            "/run/refusing.sock",
+            State::Flowing(Flow::Rested),
+            Presence::Up,
+            0,
+        ),
+        kept(
+            "s2",
+            "/run/silent.sock",
+            State::Flowing(Flow::Rested),
+            Presence::Up,
+            0,
+        ),
+        kept(
+            "s3",
+            "/run/untaken.sock",
+            State::Flowing(Flow::Rested),
+            Presence::Up,
+            0,
+        ),
+        kept(
+            "s4",
+            "/run/gone.sock",
+            State::Flowing(Flow::Working),
+            Presence::Up,
+            0,
+        ),
+        kept(
+            "s5",
+            "/run/codex.sock",
+            State::Flowing(Flow::Rested),
+            Presence::Down,
+            0,
+        ),
+        kept(
+            "s6",
+            "/run/refusing.sock",
+            State::Flowing(Flow::Rested),
+            Presence::Down,
+            0,
+        ),
+    ];
+    let fixture = fixture_from(
+        "list-untold",
         vec![
-            started("s1"),
-            started("s2"),
-            started("s3"),
-            Ok(Outcome::Listing(Listing_Data::Unlisted(9))),
+            // Codex refuses the list; the call is made and no answer comes;
+            // no translator takes it; Codex's socket cannot be reached; the
+            // last lists its session.
+            Ok(Outcome::Listing(Listing_Data::Unlisted(-32601))),
+            Err(Unobserved::Unanswered),
             Err(Unobserved::Unsubmitted),
-            Ok(Outcome::Listing(Listing_Data::Loaded(vec![session("s3")]))),
+            Err(Unobserved::Rejected(nexus::Rejection::Unadmitted)),
+            loaded(&["s5"]),
         ],
+        matrix,
     );
-    let configure = |path| {
-        codex_harness::meta::Answerable::answer(
-            &codex_harness::meta::Input::Configure(Set::Server(server(path))),
-            &fixture.codex,
-        )
-    };
-    Input::Start(start()).answer(&fixture.codex);
-    configure("/run/gone.sock");
-    Input::Start(start()).answer(&fixture.codex);
-    configure("/run/other.sock");
-    Input::Start(start()).answer(&fixture.codex);
-    eventually("the three Follows", || {
-        fixture.scripted.follows().len() == 3
-    });
     let mut next = subscription(&fixture.codex);
     assert!(matches!(next(), Output::Subscribed(_)));
     let listed = Input::List.answer(&fixture.codex);
     let Output::Listed(listed) = listed else {
         panic!("a list: {listed:?}");
     };
+    // Every session kept is told: as it was where its socket told nothing,
+    // Down where its socket cannot be reached, as listed elsewhere.
     assert_eq!(
         listed
             .iter()
             .map(|observed| (observed.session_id.0.as_str(), observed.presence.clone()))
             .collect::<Vec<_>>(),
         vec![
-            ("s1", Presence::Down),
-            ("s2", Presence::Down),
-            ("s3", Presence::Up)
+            ("s1", Presence::Up),
+            ("s2", Presence::Up),
+            ("s3", Presence::Up),
+            ("s4", Presence::Down),
+            ("s5", Presence::Up),
+            ("s6", Presence::Down),
         ]
     );
-    assert_eq!(fixture.scripted.asked().len(), 6);
-    assert!(!fixture.codex.sessions_followed().contains(&session("s1")));
-    assert!(!fixture.codex.sessions_followed().contains(&session("s2")));
-    // Their going Down is published as any change is.
-    for id in ["s1", "s2"] {
+    assert_eq!(fixture.scripted.asked().len(), 5);
+    assert_eq!(state_of(&fixture, "s4"), Some(State::Flowing(Flow::Rested)));
+    // What changed is published as any change is.
+    for (id, presence) in [("s4", Presence::Down), ("s5", Presence::Up)] {
         let Output::Changed(changed) = next() else {
             panic!("a change");
         };
         assert_eq!(
             (changed.session_id, changed.presence),
-            (session(id), Presence::Down)
+            (session(id), presence)
         );
     }
+    // Each session Up and not followed is followed: those told nothing of,
+    // and the one listed.
+    eventually("four Follows", || fixture.scripted.follows().len() == 4);
+    assert!(follows_stay(&fixture, 4));
+    let mut followed: Vec<String> = fixture
+        .scripted
+        .follows()
+        .into_iter()
+        .map(|follow| follow.session_id.0)
+        .collect();
+    followed.sort();
+    assert_eq!(followed, vec!["s1", "s2", "s3", "s5"]);
 }
 
 /// A subscription to the Nexus: each call is its next frame, as the
@@ -990,13 +1159,16 @@ fn a_follow_that_goes_unanswered_takes_its_session_down_and_publishes_it() {
     assert!(matches!(next(), Output::Subscribed(_)));
     // The connection that held its thread breaks: the translator ends
     // its Follow with no answer.
-    drop(std::mem::replace(&mut fixture.followed, channel().0));
+    drop(std::mem::replace(
+        &mut fixture.followed,
+        Followed(channel().0),
+    ));
     let Output::Changed(changed) = next() else {
         panic!("a change");
     };
     assert_eq!(changed.presence, Presence::Down);
     assert_eq!(changed.state, State::Flowing(Flow::Rested));
-    assert!(fixture.codex.sessions_followed().is_empty());
+    assert!(follows_stay(&fixture, 2));
     assert_eq!(
         Input::Send(Send_Data {
             session_id: session("s1"),
@@ -1040,7 +1212,9 @@ fn a_reset_at_once_whose_resume_fails_leaves_the_session_down_kept_and_published
         (changed.session_id, changed.presence),
         (session("s1"), Presence::Down)
     );
-    assert!(fixture.codex.sessions_followed().is_empty());
+    // Its Follow outstanding answers, and no other is emitted.
+    fixture.followed.send(Following_Data::Quiet).unwrap();
+    assert!(follows_stay(&fixture, 1));
     assert_eq!(
         MatrixFile::in_state(fixture.sandbox.path())
             .read()
@@ -1077,7 +1251,7 @@ fn a_kept_reset_whose_resume_fails_leaves_the_session_down_kept_and_published() 
         .send(events(vec![Event::TurnEnded], 20))
         .unwrap();
     eventually("its harness down", || {
-        fixture.codex.observed()[0].presence == Presence::Down
+        observed(&fixture.codex)[0].presence == Presence::Down
     });
     // Its Rested and its going Down, neither taken yet: the subscriber is
     // given the newest alone.
@@ -1089,23 +1263,22 @@ fn a_kept_reset_whose_resume_fails_leaves_the_session_down_kept_and_published() 
         (State::Flowing(Flow::Rested), Presence::Down)
     );
     assert_eq!(fixture.scripted.asked().len(), 3);
-    assert!(fixture.codex.matrix().resets.0.is_empty());
-    eventually("its loop ends", || {
-        fixture.codex.sessions_followed().is_empty()
-    });
-    let written = MatrixFile::in_state(fixture.sandbox.path()).read().unwrap();
-    assert_eq!(written.sessions.0[0].observed.presence, Presence::Down);
-    assert!(written.resets.0.is_empty());
+    assert!(written(&fixture).resets.0.is_empty());
+    // Its loop ends: no Follow is emitted after the one that brought it to
+    // Rested.
+    assert!(follows_stay(&fixture, 2));
+    let kept = written(&fixture);
+    assert_eq!(kept.sessions.0[0].observed.presence, Presence::Down);
+    assert!(kept.resets.0.is_empty());
 }
 
 #[test]
-fn a_reset_due_whose_model_has_no_latest_is_told_and_not_dropped_unsaid() {
+fn a_reset_due_whose_model_has_no_latest_is_dropped_and_publishes_nothing_new() {
     // A Matrix kept by a Nexus whose Luna had a Latest, opened under a
     // configuration that has none: its session rests, its reset kept.
     let mut matrix = matrix_of_luna(State::Flowing(Flow::Rested));
     matrix.resets.0.push(session("s1"));
-    let observed = matrix.sessions.0[0].observed.clone();
-    let fixture = fixture_from("due-unlaunchable", vec![], matrix);
+    let fixture = fixture_from("due-unlaunchable", vec![loaded(&["s1"])], matrix);
     fixture.codex.begin();
     eventually("its Follow", || fixture.scripted.follows().len() == 1);
     let mut next = subscription_waiting(&fixture.codex);
@@ -1115,48 +1288,150 @@ fn a_reset_due_whose_model_has_no_latest_is_told_and_not_dropped_unsaid() {
     ));
     // Rows that change nothing: the reset is due, and cannot be done.
     fixture.followed.send(events(vec![], 20)).unwrap();
-    // The session's Changed tells it, though nothing of it changed:
-    // nothing is emitted, and the reset is kept no more.
+    eventually("the Follow after it", || {
+        fixture.scripted.follows().len() == 2
+    });
+    // It is dropped, and that is kept: nothing is emitted but the list at
+    // the start, and the reset is kept no more.
     assert_eq!(
-        next(Duration::from_secs(2)),
-        Some(Output::Changed(observed))
+        fixture.scripted.asked(),
+        vec![Emission::LoadedList(LoadedList_Data {
+            server: server("/run/codex.sock")
+        })]
     );
-    assert!(fixture.scripted.asked().is_empty());
-    assert!(fixture.codex.matrix().resets.0.is_empty());
-    assert!(MatrixFile::in_state(fixture.sandbox.path())
-        .read()
-        .unwrap()
-        .resets
-        .0
-        .is_empty());
+    assert!(written(&fixture).resets.0.is_empty());
+    // Nothing of the session changed, so no Changed is published.
+    assert_eq!(next(Duration::from_millis(200)), None);
 }
 
 #[test]
-fn rows_that_move_only_the_offset_are_written_with_the_next_change() {
-    let fixture = started_fixture("offset-only", vec![]);
-    let written = || {
-        MatrixFile::in_state(fixture.sandbox.path())
-            .read()
-            .unwrap()
-            .sessions
-            .0[0]
-            .offset
+fn every_failure_reaches_the_subscriber_beside_the_newest_change() {
+    let fixture = started_fixture("failures", vec![]);
+    let mut next = subscription_waiting(&fixture.codex);
+    assert!(matches!(
+        next(Duration::from_secs(2)),
+        Some(Output::Subscribed(_))
+    ));
+    let first = harness::Failure("stream disconnected before completion".into());
+    let second = harness::Failure("the model refused the request".into());
+    // Two turns that failed, told before the subscriber took anything.
+    for (failure, offset) in [(first.clone(), 10), (second.clone(), 20)] {
+        fixture
+            .followed
+            .send(events(
+                vec![Event::PromptSubmitted, Event::Failed(failure)],
+                offset,
+            ))
+            .unwrap();
+    }
+    eventually("both applied", || fixture.scripted.follows().len() == 3);
+    // The session's newest change alone, in the turn its first came; then
+    // each failure, the newer replacing none.
+    let Some(Output::Changed(rested)) = next(Duration::from_secs(2)) else {
+        panic!("a change");
     };
+    assert_eq!(rested.state, State::Flowing(Flow::Rested));
+    for failure in [first, second] {
+        assert_eq!(
+            next(Duration::from_secs(2)),
+            Some(Output::Failed(Failed_Data {
+                session_id: session("s1"),
+                failure,
+            }))
+        );
+    }
+    assert_eq!(next(Duration::from_millis(100)), None);
+}
+
+#[test]
+fn a_harness_reset_follows_its_session_where_no_loop_does() {
+    let fixture = started_fixture("reset-refollows", vec![stopped(), resumed()]);
+    // Its loop ends on a rollout that could not be read; its harness is up.
+    fixture
+        .followed
+        .send(Following_Data::Unfollowed(2))
+        .unwrap();
+    assert!(follows_stay(&fixture, 1));
+    assert_eq!(
+        Input::HarnessReset(session("s1")).answer(&fixture.codex),
+        Output::Reset
+    );
+    // Unloaded, resumed, then followed again from the offset kept.
+    let asked = fixture.scripted.asked();
+    assert!(matches!(asked[1], Emission::ThreadUnload(_)));
+    assert!(matches!(asked[2], Emission::ThreadResume(_)));
+    eventually("its Follow", || fixture.scripted.follows().len() == 2);
+    assert_eq!(fixture.scripted.follows()[1].offset, Offset(0));
+    assert!(follows_stay(&fixture, 2));
+}
+
+#[test]
+fn a_server_time_of_zero_or_less_is_kept_as_the_notion_draws_no_refusal() {
+    let fixture = fixture("server-time-zero", vec![]);
+    let zero = Server {
+        socket: socket("/run/codex.sock"),
+        milliseconds: Milliseconds(0),
+    };
+    assert_eq!(
+        codex_harness::meta::Answerable::answer(
+            &codex_harness::meta::Input::Configure(Set::Server(zero.clone())),
+            &fixture.codex,
+        ),
+        codex_harness::meta::Output::Configured(Set::Server(zero.clone()))
+    );
+    assert_eq!(written(&fixture).configuration.server, zero);
+}
+
+#[test]
+fn a_row_writes_no_file_and_is_written_with_the_next_change_that_cannot_be_read_again() {
+    let fixture = started_fixture("rows-unwritten", vec![]);
+    let path = fixture
+        .sandbox
+        .path()
+        .join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+    let started = std::fs::read(&path).expect("the file");
     fixture.followed.send(events(vec![], 80)).unwrap();
     eventually("the second Follow", || {
         fixture.scripted.follows().len() == 2
     });
-    // Held, but the file is not written for that alone.
-    assert_eq!(fixture.codex.matrix().sessions.0[0].offset, Offset(80));
-    assert_eq!(written(), Offset(0));
+    // Held, as the next Follow carries it.
+    assert_eq!(fixture.scripted.follows()[1].offset, Offset(80));
+    // Rows that move the state, the tokens and the work in flight write no
+    // file either.
     fixture
         .followed
-        .send(events(vec![Event::PromptSubmitted], 120))
+        .send(events(
+            vec![
+                Event::PromptSubmitted,
+                Event::ContextSize(Tokens(48_210)),
+                Event::WorkStarted(harness::WorkId("b1".into())),
+            ],
+            120,
+        ))
         .unwrap();
     eventually("working", || {
         state_of(&fixture, "s1") == Some(State::Flowing(Flow::Working))
     });
-    assert_eq!(written(), Offset(120));
+    eventually("the third Follow", || fixture.scripted.follows().len() == 3);
+    assert_eq!(std::fs::read(&path).expect("the file"), started);
+    // What cannot be read again, a reset kept, writes the Matrix whole as it
+    // then is, its rows with it.
+    assert_eq!(
+        Input::HarnessReset(session("s1")).answer(&fixture.codex),
+        Output::Reset
+    );
+    let kept = written(&fixture);
+    assert_eq!(kept.sessions.0[0].offset, Offset(120));
+    assert_eq!(
+        kept.sessions.0[0].observed.state,
+        State::Flowing(Flow::Working)
+    );
+    assert_eq!(kept.sessions.0[0].observed.tokens, Tokens(48_210));
+    assert_eq!(
+        kept.sessions.0[0].work_id_vector,
+        vec![harness::WorkId("b1".into())]
+    );
+    assert_eq!(kept.resets.0, vec![session("s1")]);
 }
 
 #[test]
@@ -1220,7 +1495,7 @@ fn a_subscription_opens_on_every_session_and_carries_each_change() {
     let Output::Subscribed(opened) = next() else {
         panic!("opened");
     };
-    assert_eq!(opened, fixture.codex.observed());
+    assert_eq!(opened, observed(&fixture.codex));
     fixture
         .followed
         .send(events(
@@ -1290,7 +1565,7 @@ fn a_session_that_joins_and_one_that_ends_are_changes_of_a_subscription() {
 
 #[test]
 fn configure_changes_the_matrix_and_keeps_it_whole() {
-    let fixture = fixture("configure", vec![]);
+    let fixture = fixture("configure", vec![started("s1")]);
     let configure = |set: Set| {
         codex_harness::meta::Answerable::answer(
             &codex_harness::meta::Input::Configure(set),
@@ -1307,7 +1582,7 @@ fn configure_changes_the_matrix_and_keeps_it_whole() {
     configure(Set::Transcripts(Transcripts(
         "/example/codex/sessions".into(),
     )));
-    let matrix = fixture.codex.matrix();
+    let matrix = written(&fixture);
     assert_eq!(
         matrix.configuration.server,
         server("/example/run/codex.sock")
@@ -1327,9 +1602,26 @@ fn configure_changes_the_matrix_and_keeps_it_whole() {
             .model_id_of_model_variant(&astra()),
         Some(&ModelId("gpt-6.4-astra".into()))
     );
+    // What the Nexus holds is what it wrote: a session started now is on
+    // the socket configured, with the id of the Latest set, and followed
+    // under the transcripts configured.
     assert_eq!(
-        MatrixFile::in_state(fixture.sandbox.path()).read().unwrap(),
-        matrix
+        Input::Start(start()).answer(&fixture.codex),
+        Output::Started(session("s1"))
+    );
+    assert_eq!(
+        fixture.scripted.asked()[0],
+        Emission::ThreadStart(ThreadStart_Data {
+            server: server("/example/run/codex.sock"),
+            directory: Directory("/work".into()),
+            model: astra(),
+            model_id: ModelId("gpt-6.4-astra".into()),
+        })
+    );
+    eventually("its Follow", || fixture.scripted.follows().len() == 1);
+    assert_eq!(
+        fixture.scripted.follows()[0].transcripts,
+        Transcripts("/example/codex/sessions".into())
     );
 }
 
@@ -1351,35 +1643,36 @@ fn a_session_started_before_a_configure_stays_on_the_server_it_was_started_on() 
 }
 
 #[test]
-fn a_nexus_that_starts_again_keeps_its_sessions_and_follows_those_that_were_up() {
+fn a_nexus_that_starts_again_reads_the_rows_after_the_offset_written_again() {
     let fixture = started_fixture("restart", vec![]);
-    fixture
-        .followed
-        .send(events(vec![Event::PromptSubmitted], 33))
-        .unwrap();
+    let rows = || {
+        events(
+            vec![Event::PromptSubmitted, Event::ContextSize(Tokens(48_210))],
+            33,
+        )
+    };
+    fixture.followed.send(rows()).unwrap();
     eventually("working", || {
         state_of(&fixture, "s1") == Some(State::Flowing(Flow::Working))
     });
     eventually("its next Follow", || fixture.scripted.follows().len() == 2);
-    let matrix = MatrixFile::in_state(fixture.sandbox.path())
-        .read()
-        .expect("a Matrix");
-    let (_followed, follows) = channel();
-    let again = Arc::new(Scripted {
-        asked: Mutex::new(Vec::new()),
-        answers: Mutex::new(VecDeque::new()),
-        follows: Mutex::new(follows),
+    // The rows wrote no file: it holds the session as it was started, at
+    // the offset its state was read to.
+    let matrix = written(&fixture);
+    assert_eq!(matrix.sessions.0[0].offset, Offset(0));
+    assert_eq!(matrix.sessions.0[0].observed.state, State::Dry);
+    // Codex holds its thread still: it is listed loaded at the start, and
+    // its rows after the offset written are read again.
+    let again = fixture_from("restart-again", vec![loaded(&["s1"])], matrix);
+    again.codex.begin();
+    eventually("its Follow", || again.scripted.follows().len() == 1);
+    assert_eq!(again.scripted.follows()[0].offset, Offset(0));
+    again.followed.send(rows()).unwrap();
+    eventually("the same state", || {
+        observed(&again.codex) == observed(&fixture.codex)
     });
-    let codex = Codex::new(
-        matrix,
-        MatrixFile::in_state(fixture.sandbox.path()),
-        ScriptedEmitter(Arc::clone(&again)),
-        admission(),
-    );
-    assert_eq!(codex.observed(), fixture.codex.observed());
-    codex.begin();
-    eventually("its Follow", || again.follows().len() == 1);
-    assert_eq!(again.follows()[0].offset, Offset(33));
+    eventually("its next Follow", || again.scripted.follows().len() == 2);
+    assert_eq!(again.scripted.follows()[1].offset, Offset(33));
 }
 
 #[test]
@@ -1426,14 +1719,14 @@ fn a_quiet_follow_changes_nothing_and_is_emitted_again_while_the_harness_is_up()
             .join(codex_harness_nexus_wire::MATRIX_FILE_NAME),
     )
     .expect("the file");
-    let before = fixture.codex.matrix();
+    let before = observed(&fixture.codex);
     fixture.followed.send(Following_Data::Quiet).unwrap();
     eventually("the Follow after it", || {
         fixture.scripted.follows().len() == 2
     });
     // Nothing changed, no offset was kept, and the file was not written.
     assert_eq!(fixture.scripted.follows()[1], fixture.scripted.follows()[0]);
-    assert_eq!(fixture.codex.matrix(), before);
+    assert_eq!(observed(&fixture.codex), before);
     assert_eq!(
         std::fs::read(
             fixture
@@ -1448,9 +1741,7 @@ fn a_quiet_follow_changes_nothing_and_is_emitted_again_while_the_harness_is_up()
     // other is emitted.
     Input::Stop(session("s1")).answer(&fixture.codex);
     fixture.followed.send(Following_Data::Quiet).unwrap();
-    std::thread::sleep(Duration::from_millis(50));
-    assert_eq!(fixture.scripted.follows().len(), 2);
-    assert!(fixture.codex.sessions_followed().is_empty());
+    assert!(follows_stay(&fixture, 2));
 }
 
 #[test]
@@ -1465,12 +1756,8 @@ fn a_quiet_follow_of_a_session_whose_harness_is_down_ends_its_loop() {
     .answer(&fixture.codex);
     eventually("its Follow", || fixture.scripted.follows().len() == 1);
     fixture.followed.send(Following_Data::Quiet).unwrap();
-    eventually("its loop ends", || {
-        fixture.codex.sessions_followed().is_empty()
-    });
-    std::thread::sleep(Duration::from_millis(50));
-    assert_eq!(fixture.scripted.follows().len(), 1);
-    assert_eq!(fixture.codex.observed()[0].state, State::Dry);
+    assert!(follows_stay(&fixture, 1));
+    assert_eq!(observed(&fixture.codex)[0].state, State::Dry);
 }
 
 #[test]
@@ -1573,7 +1860,7 @@ fn a_subscriber_behind_is_given_a_sessions_newest_alone_and_subscribed_once() {
             ))
             .unwrap();
         eventually("applied", || {
-            fixture.codex.observed()[0].tokens == Tokens(tokens)
+            observed(&fixture.codex)[0].tokens == Tokens(tokens)
         });
     }
     let Some(Output::Changed(newest)) = next(Duration::from_secs(2)) else {
@@ -1598,7 +1885,6 @@ fn a_configure_whose_file_cannot_be_written_is_unconfigured_and_changes_nothing(
             .join(codex_harness_nexus_wire::MATRIX_FILE_NAME),
     )
     .expect("a directory in the file's place");
-    let before = fixture.codex.matrix();
     assert_eq!(
         codex_harness::meta::Answerable::answer(
             &codex_harness::meta::Input::Configure(Set::FollowTime(Milliseconds(5_000))),
@@ -1606,5 +1892,540 @@ fn a_configure_whose_file_cannot_be_written_is_unconfigured_and_changes_nothing(
         ),
         codex_harness::meta::Output::Unconfigured
     );
-    assert_eq!(fixture.codex.matrix(), before);
+    // Nothing changed in what the Nexus holds: once its file can be
+    // written, the next Configure keeps the Follow time it had.
+    std::fs::remove_dir(
+        fixture
+            .sandbox
+            .path()
+            .join(codex_harness_nexus_wire::MATRIX_FILE_NAME),
+    )
+    .expect("the directory taken away");
+    codex_harness::meta::Answerable::answer(
+        &codex_harness::meta::Input::Configure(Set::Transcripts(Transcripts("/other".into()))),
+        &fixture.codex,
+    );
+    assert_eq!(written(&fixture).configuration.milliseconds, TIME);
+}
+
+/// A session as a Matrix kept it when its Nexus last ran: on its socket, in
+/// its state, its presence and the offset its rollout was read to.
+fn kept(id: &str, path: &str, state: State, presence: Presence, offset: i64) -> Kept {
+    Kept {
+        observed: Observed {
+            session_id: session(id),
+            thread_name: thread_name(),
+            model: astra(),
+            state,
+            tokens: Tokens(0),
+            presence,
+        },
+        socket: socket(path),
+        directory: Directory("/work".into()),
+        offset: Offset(offset),
+        work_id_vector: Vec::new(),
+    }
+}
+
+fn presences(fixture: &Fixture) -> Vec<(String, Presence)> {
+    observed(&fixture.codex)
+        .into_iter()
+        .map(|observed| (observed.session_id.0, observed.presence))
+        .collect()
+}
+
+#[test]
+fn at_its_start_the_nexus_lists_each_socket_then_reads_each_sessions_rows_again() {
+    // Kept Up and Down on two sockets when the Nexus last ran.
+    let mut matrix = Matrix::of(configuration());
+    matrix.sessions.0 = vec![
+        kept(
+            "s1",
+            "/run/codex.sock",
+            State::Flowing(Flow::Working),
+            Presence::Up,
+            10,
+        ),
+        kept(
+            "s2",
+            "/run/codex.sock",
+            State::Flowing(Flow::Working),
+            Presence::Up,
+            20,
+        ),
+        kept(
+            "s3",
+            "/run/other.sock",
+            State::Flowing(Flow::Rested),
+            Presence::Down,
+            30,
+        ),
+    ];
+    let fixture = fixture_from(
+        "begin-listed",
+        vec![loaded(&["s1"]), loaded(&["s3"])],
+        matrix,
+    );
+    fixture.codex.begin();
+    // Each socket a session is kept on is asked once, and begin returns
+    // with every presence set: no input is answered before.
+    assert_eq!(
+        fixture.scripted.asked(),
+        vec![
+            Emission::LoadedList(LoadedList_Data {
+                server: server("/run/codex.sock")
+            }),
+            Emission::LoadedList(LoadedList_Data {
+                server: server("/run/other.sock")
+            }),
+        ]
+    );
+    assert_eq!(
+        presences(&fixture),
+        vec![
+            ("s1".into(), Presence::Up),
+            ("s2".into(), Presence::Down),
+            ("s3".into(), Presence::Up),
+        ]
+    );
+    // One kept Up that Codex does not hold is Down, and rests.
+    assert_eq!(state_of(&fixture, "s2"), Some(State::Flowing(Flow::Rested)));
+    // After the lists, each session's rows after the offset written are read
+    // again: each is followed from it, the one Down too.
+    eventually("three Follows", || fixture.scripted.follows().len() == 3);
+    let mut followed: Vec<(SessionId, Offset)> = fixture
+        .scripted
+        .follows()
+        .into_iter()
+        .map(|follow| (follow.session_id, follow.offset))
+        .collect();
+    followed.sort_by(|one, other| one.0 .0.cmp(&other.0 .0));
+    assert_eq!(
+        followed,
+        vec![
+            (session("s1"), Offset(10)),
+            (session("s2"), Offset(20)),
+            (session("s3"), Offset(30))
+        ]
+    );
+    let asked = fixture.scripted.asked.lock().unwrap().clone();
+    assert!(matches!(asked[0], Emission::LoadedList(_)));
+    assert!(matches!(asked[1], Emission::LoadedList(_)));
+    assert!(follows_stay(&fixture, 3));
+    // What the lists found is kept in the file.
+    let written = MatrixFile::in_state(fixture.sandbox.path())
+        .read()
+        .expect("a Matrix");
+    assert_eq!(
+        written
+            .sessions
+            .0
+            .iter()
+            .map(|kept| kept.observed.presence.clone())
+            .collect::<Vec<_>>(),
+        vec![Presence::Up, Presence::Down, Presence::Up]
+    );
+}
+
+#[test]
+fn at_its_start_only_a_socket_that_cannot_be_reached_puts_its_sessions_down() {
+    let mut matrix = Matrix::of(configuration());
+    matrix.sessions.0 = vec![
+        kept(
+            "s1",
+            "/run/refusing.sock",
+            State::Flowing(Flow::Working),
+            Presence::Up,
+            0,
+        ),
+        kept(
+            "s2",
+            "/run/gone.sock",
+            State::Flowing(Flow::Working),
+            Presence::Up,
+            0,
+        ),
+        kept("s3", "/run/silent.sock", State::Dry, Presence::Up, 0),
+        kept("s4", "/run/codex.sock", State::Dry, Presence::Up, 0),
+    ];
+    let fixture = fixture_from(
+        "begin-untold",
+        vec![
+            // Codex refuses the list; Codex's socket is not reached; the
+            // call is made and no answer comes; the last lists its session.
+            Ok(Outcome::Listing(Listing_Data::Unlisted(-32601))),
+            Err(Unobserved::Rejected(nexus::Rejection::Unadmitted)),
+            Err(Unobserved::Unanswered),
+            loaded(&["s4"]),
+        ],
+        matrix,
+    );
+    fixture.codex.begin();
+    assert_eq!(fixture.scripted.asked().len(), 4);
+    assert_eq!(
+        presences(&fixture),
+        vec![
+            ("s1".into(), Presence::Up),
+            ("s2".into(), Presence::Down),
+            ("s3".into(), Presence::Up),
+            ("s4".into(), Presence::Up),
+        ]
+    );
+    // As it was, where its socket told nothing; rested, where its socket
+    // cannot be reached.
+    assert_eq!(
+        state_of(&fixture, "s1"),
+        Some(State::Flowing(Flow::Working))
+    );
+    assert_eq!(state_of(&fixture, "s2"), Some(State::Flowing(Flow::Rested)));
+    // Every session's rows are read again: those Up followed on, the one
+    // Down followed once.
+    eventually("four Follows", || fixture.scripted.follows().len() == 4);
+    assert!(follows_stay(&fixture, 4));
+}
+
+#[test]
+fn at_its_start_a_session_down_has_its_rows_read_again_once_then_rests() {
+    // Adopted when the Nexus last ran, read once then, and never brought up:
+    // its file holds it as it was adopted.
+    let mut matrix = Matrix::of(configuration());
+    matrix.sessions.0 = vec![kept(
+        "old",
+        "/run/codex.sock",
+        State::Dry,
+        Presence::Down,
+        0,
+    )];
+    let fixture = fixture_from("begin-down-read", vec![loaded(&[])], matrix);
+    fixture.codex.begin();
+    eventually("its Follow", || fixture.scripted.follows().len() == 1);
+    assert_eq!(fixture.scripted.follows()[0].offset, Offset(0));
+    fixture
+        .followed
+        .send(events(
+            vec![Event::PromptSubmitted, Event::ContextSize(Tokens(7))],
+            50,
+        ))
+        .unwrap();
+    eventually("its rows read, and rested", || {
+        state_of(&fixture, "old") == Some(State::Flowing(Flow::Rested))
+    });
+    assert_eq!(observed(&fixture.codex)[0].tokens, Tokens(7));
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Down);
+    // Its harness is down: it is followed no more.
+    assert!(follows_stay(&fixture, 1));
+}
+
+#[test]
+fn at_its_start_a_list_no_translator_took_is_emitted_again_until_one_does() {
+    // The translator, started beside the Nexus, does not listen yet: the
+    // list is not submitted, twice, and then taken.
+    let mut matrix = Matrix::of(configuration());
+    matrix.sessions.0 = vec![kept(
+        "s1",
+        "/run/codex.sock",
+        State::Flowing(Flow::Rested),
+        Presence::Down,
+        5,
+    )];
+    let fixture = fixture_from(
+        "begin-unsubmitted",
+        vec![
+            Err(Unobserved::Unsubmitted),
+            Err(Unobserved::Unsubmitted),
+            loaded(&["s1"]),
+        ],
+        matrix,
+    );
+    fixture.codex.begin();
+    let list = Emission::LoadedList(LoadedList_Data {
+        server: server("/run/codex.sock"),
+    });
+    assert_eq!(
+        fixture.scripted.asked(),
+        vec![list.clone(), list.clone(), list]
+    );
+    assert_eq!(presences(&fixture), vec![("s1".into(), Presence::Up)]);
+    eventually("its Follow", || fixture.scripted.follows().len() == 1);
+    assert_eq!(fixture.scripted.follows()[0].offset, Offset(5));
+    // A List is answered as before: one no translator took tells nothing,
+    // and its sessions are as they were.
+    let listing = fixture_from(
+        "list-unsubmitted",
+        vec![Err(Unobserved::Unsubmitted)],
+        written(&fixture),
+    );
+    let Output::Listed(listed) = Input::List.answer(&listing.codex) else {
+        panic!("a list");
+    };
+    assert_eq!(listed[0].presence, Presence::Up);
+    assert_eq!(listing.scripted.asked().len(), 1);
+}
+
+#[test]
+fn a_nexus_that_keeps_no_session_emits_nothing_at_its_start() {
+    let fixture = fixture("begin-empty", vec![]);
+    fixture.codex.begin();
+    assert!(fixture.scripted.asked().is_empty());
+    assert!(follows_stay(&fixture, 0));
+}
+
+#[test]
+fn a_follow_time_of_zero_or_less_is_unconfigured_and_changes_nothing() {
+    let fixture = started_fixture("follow-time-unkept", vec![]);
+    let path = fixture
+        .sandbox
+        .path()
+        .join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+    let written = std::fs::read(&path).expect("the file");
+    for time in [Milliseconds(0), Milliseconds(-1), Milliseconds(i64::MIN)] {
+        assert_eq!(
+            codex_harness::meta::Answerable::answer(
+                &codex_harness::meta::Input::Configure(Set::FollowTime(time)),
+                &fixture.codex,
+            ),
+            codex_harness::meta::Output::Unconfigured,
+            "{time:?}"
+        );
+    }
+    assert_eq!(std::fs::read(&path).expect("the file"), written);
+    // The next Follow carries the time kept.
+    fixture.followed.send(Following_Data::Quiet).unwrap();
+    eventually("the Follow after it", || {
+        fixture.scripted.follows().len() == 2
+    });
+    assert_eq!(fixture.scripted.follows()[1].milliseconds, TIME);
+    // The least time above zero is kept.
+    assert_eq!(
+        codex_harness::meta::Answerable::answer(
+            &codex_harness::meta::Input::Configure(Set::FollowTime(Milliseconds(1))),
+            &fixture.codex,
+        ),
+        codex_harness::meta::Output::Configured(Set::FollowTime(Milliseconds(1)))
+    );
+}
+
+#[test]
+fn a_follow_that_ends_with_no_outcome_in_any_way_takes_its_session_down() {
+    for (label, unobserved) in [
+        ("unobserved-unsubmitted", Unobserved::Unsubmitted),
+        (
+            "unobserved-unadmitted",
+            Unobserved::Rejected(nexus::Rejection::Unadmitted),
+        ),
+        (
+            "unobserved-undecodable",
+            Unobserved::Rejected(nexus::Rejection::Undecodable),
+        ),
+    ] {
+        let fixture = started_fixture(label, vec![]);
+        fixture.followed.unobserved(unobserved.clone());
+        eventually("its harness down", || {
+            observed(&fixture.codex)[0].presence == Presence::Down
+        });
+        assert!(follows_stay(&fixture, 1), "{unobserved:?}");
+        assert_eq!(
+            written(&fixture).sessions.0[0].observed.presence,
+            Presence::Down
+        );
+    }
+}
+
+#[test]
+fn a_follow_that_ends_unfollowed_is_followed_again_by_the_next_configure_transcripts() {
+    let fixture = started_fixture("refollow-transcripts", vec![]);
+    fixture
+        .followed
+        .send(Following_Data::Unfollowed(2))
+        .unwrap();
+    // Its harness still up, it is followed no more, and nothing sooner than
+    // an input that touches it follows it again.
+    assert!(follows_stay(&fixture, 1));
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Up);
+    let transcripts = Transcripts("/example/codex/sessions".into());
+    assert_eq!(
+        codex_harness::meta::Answerable::answer(
+            &codex_harness::meta::Input::Configure(Set::Transcripts(transcripts.clone())),
+            &fixture.codex,
+        ),
+        codex_harness::meta::Output::Configured(Set::Transcripts(transcripts.clone()))
+    );
+    eventually("its Follow again", || fixture.scripted.follows().len() == 2);
+    assert_eq!(fixture.scripted.follows()[1].transcripts, transcripts);
+    assert!(follows_stay(&fixture, 2));
+}
+
+#[test]
+fn a_follow_that_ends_unfollowed_is_followed_again_by_a_harness_reset_kept() {
+    let fixture = started_fixture("refollow-reset-kept", vec![stopped(), resumed()]);
+    fixture
+        .followed
+        .send(events(vec![Event::PromptSubmitted], 10))
+        .unwrap();
+    eventually("its next Follow", || fixture.scripted.follows().len() == 2);
+    fixture
+        .followed
+        .send(Following_Data::Unfollowed(2))
+        .unwrap();
+    assert!(follows_stay(&fixture, 2));
+    // Working: the reset is kept, and the session followed again, so its
+    // next Rested is seen.
+    assert_eq!(
+        Input::HarnessReset(session("s1")).answer(&fixture.codex),
+        Output::Reset
+    );
+    eventually("its Follow again", || fixture.scripted.follows().len() == 3);
+    assert_eq!(fixture.scripted.follows()[2].offset, Offset(10));
+    assert_eq!(fixture.scripted.asked().len(), 1);
+    fixture
+        .followed
+        .send(events(vec![Event::TurnEnded], 20))
+        .unwrap();
+    eventually("the reset", || fixture.scripted.asked().len() == 3);
+    let asked = fixture.scripted.asked();
+    assert!(matches!(asked[1], Emission::ThreadUnload(_)));
+    assert!(matches!(asked[2], Emission::ThreadResume(_)));
+}
+
+fn notice() -> Send_Data {
+    Send_Data {
+        session_id: session("s1"),
+        message: message::signal::Message::Notice("The fix is landed.".into()),
+    }
+}
+
+fn sent() -> Result<Outcome, Unobserved> {
+    Ok(Outcome::Sending(Sending_Data::Sent))
+}
+
+#[test]
+fn a_kept_reset_waits_out_a_turn_begun_by_sent() {
+    let fixture = started_fixture("reset-after-sent", vec![sent(), stopped(), resumed()]);
+    let mut next = subscription(&fixture.codex);
+    assert!(matches!(next(), Output::Subscribed(_)));
+    assert_eq!(Input::Send(notice()).answer(&fixture.codex), Output::Sent);
+    // Working from Sent, before the rollout tells it.
+    let Output::Changed(working) = next() else {
+        panic!("a change");
+    };
+    assert_eq!(working.state, State::Flowing(Flow::Working));
+    // So a reset is kept for the Rested after the turn the Send began, not
+    // done on the turn's beginning.
+    assert_eq!(
+        Input::HarnessReset(session("s1")).answer(&fixture.codex),
+        Output::Reset
+    );
+    assert_eq!(fixture.scripted.asked().len(), 2);
+    assert_eq!(written(&fixture).resets.0, vec![session("s1")]);
+    // The rollout tells the turn begun, then ended: the reset is due.
+    fixture
+        .followed
+        .send(events(vec![Event::PromptSubmitted], 10))
+        .unwrap();
+    eventually("its next Follow", || fixture.scripted.follows().len() == 2);
+    assert_eq!(fixture.scripted.asked().len(), 2);
+    fixture
+        .followed
+        .send(events(vec![Event::TurnEnded], 20))
+        .unwrap();
+    eventually("the reset", || fixture.scripted.asked().len() == 4);
+    let asked = fixture.scripted.asked();
+    assert!(matches!(asked[2], Emission::ThreadUnload(_)));
+    assert!(matches!(asked[3], Emission::ThreadResume(_)));
+}
+
+/// A reset at once of the session started, its harness taken down, its
+/// bringing up held: the test opens it with the sender returned.
+fn reset_held(fixture: &Fixture) -> (Sender<()>, std::thread::JoinHandle<Output>) {
+    let opens = fixture
+        .scripted
+        .hold(|emission| matches!(emission, Emission::ThreadResume(_)));
+    let codex = fixture.codex.clone();
+    let resetting = std::thread::spawn(move || Input::HarnessReset(session("s1")).answer(&codex));
+    eventually("the reset's resume asked", || {
+        fixture
+            .scripted
+            .asked()
+            .iter()
+            .any(|emission| matches!(emission, Emission::ThreadResume(_)))
+    });
+    (opens, resetting)
+}
+
+/// An input that crosses the reset held, then the reset let go: both
+/// answers.
+fn crossing(fixture: &Fixture, input: Input) -> (Output, Output) {
+    let (opens, resetting) = reset_held(fixture);
+    let codex = fixture.codex.clone();
+    let crossing = std::thread::spawn(move || input.answer(&codex));
+    std::thread::sleep(Duration::from_millis(100));
+    opens.send(()).unwrap();
+    (
+        resetting.join().expect("the reset"),
+        crossing.join().expect("the input that crossed it"),
+    )
+}
+
+/// The kind of each emission answered, but the Follows, as a word, in the
+/// order Codex did them.
+fn kinds(fixture: &Fixture) -> Vec<&'static str> {
+    fixture
+        .scripted
+        .answered
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|emission| match emission {
+            Emission::ThreadStart(_) => "start",
+            Emission::ThreadUnload(_) => "unload",
+            Emission::ThreadResume(_) => "resume",
+            Emission::ThreadArchive(_) => "archive",
+            Emission::TurnStart(_) => "turn",
+            _ => "other",
+        })
+        .collect()
+}
+
+#[test]
+fn a_stop_that_crosses_a_reset_holds() {
+    let fixture = started_fixture("cross-stop", vec![stopped(), resumed(), stopped()]);
+    let (reset, stop) = crossing(&fixture, Input::Stop(session("s1")));
+    assert_eq!((reset, stop), (Output::Reset, Output::Stopped));
+    // The harness the reset brought up is taken down by the Stop: the
+    // session is Down once both are done, in Codex and here.
+    assert_eq!(kinds(&fixture), vec!["start", "unload", "resume", "unload"]);
+    assert_eq!(observed(&fixture.codex)[0].presence, Presence::Down);
+    assert_eq!(
+        written(&fixture).sessions.0[0].observed.presence,
+        Presence::Down
+    );
+}
+
+#[test]
+fn an_end_that_crosses_a_reset_holds() {
+    let fixture = started_fixture(
+        "cross-end",
+        vec![
+            stopped(),
+            resumed(),
+            Ok(Outcome::Ending(Ending_Data::Ended)),
+        ],
+    );
+    let (reset, end) = crossing(&fixture, Input::End(session("s1")));
+    assert_eq!((reset, end), (Output::Reset, Output::Ended));
+    assert_eq!(
+        kinds(&fixture),
+        vec!["start", "unload", "resume", "archive"]
+    );
+    assert!(observed(&fixture.codex).is_empty());
+    assert!(written(&fixture).sessions.0.is_empty());
+}
+
+#[test]
+fn a_send_that_crosses_a_reset_goes_to_the_harness_brought_up() {
+    let fixture = started_fixture("cross-send", vec![stopped(), resumed(), sent()]);
+    let (reset, send) = crossing(&fixture, Input::Send(notice()));
+    assert_eq!((reset, send), (Output::Reset, Output::Sent));
+    // No turn is begun on the harness going down.
+    assert_eq!(kinds(&fixture), vec!["start", "unload", "resume", "turn"]);
 }

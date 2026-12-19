@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live proof of the Codex Harness Nexus 1.2.1, on a Codex app-server of its own.
+# The live proof of the Codex Harness Nexus 1.2.4, on a Codex app-server of its own.
 #
 #   proof/live-codex.sh <bin-dir> [<directory>]
 #
@@ -21,7 +21,7 @@
 # The configuration tool writes the first Matrix file with every value: the
 # Server's socket and how long a call to it may take (CODEX_CALL_MILLISECONDS,
 # 60000 when not given), the transcripts, the Latests, and how long a Follow
-# waits for its rollout to grow (CODEX_FOLLOW_MILLISECONDS, 5000 when not
+# waits for its rollout to grow (CODEX_FOLLOW_MILLISECONDS, 600000 when not
 # given); a second run of the tool on the same file is refused. Both times
 # are configured again on meta, the Follow time at half of it, and a Follow
 # that passes it with no growth answers Quiet and is emitted again while its
@@ -86,7 +86,7 @@ done
 
 transcripts=$CODEX_HOME/sessions
 call_milliseconds=${CODEX_CALL_MILLISECONDS:-60000}
-follow_milliseconds=${CODEX_FOLLOW_MILLISECONDS:-5000}
+follow_milliseconds=${CODEX_FOLLOW_MILLISECONDS:-600000}
 configuration="{ { $socket $call_milliseconds } $transcripts [ { Fable.Low claude-fable-5-2 } { Opus.Low claude-opus-5-5 } { Sonnet.Low claude-sonnet-5-5 } { Haiku.Low claude-haiku-5-5 } { Astra.Low gpt-5.5 } { Sol.Low gpt-5.5 } { Terra.Low gpt-5.5 } ] $follow_milliseconds }"
 "$bin/codex-harness-configuration" "$state_place/codex-harness-matrix.signal" "$configuration"
 # Only the Nexus writes over its Matrix file: a second first configuration is refused.

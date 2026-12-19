@@ -55,3 +55,36 @@ impl Drop for Sandbox {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
+
+/// A fake app-server's framing: a WebSocket frame as a server writes it,
+/// unmasked, which the translator's reader reads. The translator writes
+/// only a client's frames; a server's are the tests' alone.
+#[cfg(feature = "text")]
+pub mod app_server {
+    use codex_harness::codex::framing::{FINAL, TEXT};
+
+    /// A frame as a server writes it, unmasked: its first byte as given
+    /// (the opcode, with `FINAL` where it ends its message), then its
+    /// length and its payload.
+    pub fn server_frame(first: u8, payload: &[u8]) -> Vec<u8> {
+        let mut frame = vec![first];
+        match payload.len() {
+            length if length < 126 => frame.push(length as u8),
+            length if length <= usize::from(u16::MAX) => {
+                frame.push(126);
+                frame.extend_from_slice(&(length as u16).to_be_bytes());
+            }
+            length => {
+                frame.push(127);
+                frame.extend_from_slice(&(length as u64).to_be_bytes());
+            }
+        }
+        frame.extend_from_slice(payload);
+        frame
+    }
+
+    /// A whole message of text, in one frame, as a server writes it.
+    pub fn server_text(text: &str) -> Vec<u8> {
+        server_frame(FINAL | TEXT, text.as_bytes())
+    }
+}

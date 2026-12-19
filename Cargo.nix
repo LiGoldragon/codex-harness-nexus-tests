@@ -302,13 +302,13 @@ rec {
       };
       "codex-harness-contract" = rec {
         crateName = "codex-harness-contract";
-        version = "1.2.1";
+        version = "1.2.4";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "63c60da76cbc7dde93a8851247c085b6280e2c5c";
-          sha256 = "089ic1ivw1mjxr4vvcc48wmqbipjspy0v8jgq7kxacgili3cgzv8";
+          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
+          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
         };
         libName = "codex_harness";
         dependencies = [
@@ -356,7 +356,7 @@ rec {
             name = "rustix";
             packageId = "rustix";
             optional = true;
-            features = [ "fs" "event" ];
+            features = [ "fs" "event" "net" ];
           }
           {
             name = "serde";
@@ -403,14 +403,14 @@ rec {
       };
       "codex-harness-nexus" = rec {
         crateName = "codex-harness-nexus";
-        version = "1.2.1";
+        version = "1.2.4";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "63c60da76cbc7dde93a8851247c085b6280e2c5c";
-          sha256 = "089ic1ivw1mjxr4vvcc48wmqbipjspy0v8jgq7kxacgili3cgzv8";
+          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
+          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
         };
         libName = "codex_harness_nexus";
         dependencies = [
@@ -471,7 +471,7 @@ rec {
       };
       "codex-harness-nexus-tests" = rec {
         crateName = "codex-harness-nexus-tests";
-        version = "0.3.0";
+        version = "0.3.1";
         edition = "2021";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         libName = "codex_harness_nexus_tests";
@@ -580,14 +580,14 @@ rec {
       };
       "codex-harness-nexus-translator" = rec {
         crateName = "codex-harness-nexus-translator";
-        version = "1.2.1";
+        version = "1.2.4";
         edition = "2021";
         crateBin = [];
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "63c60da76cbc7dde93a8851247c085b6280e2c5c";
-          sha256 = "089ic1ivw1mjxr4vvcc48wmqbipjspy0v8jgq7kxacgili3cgzv8";
+          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
+          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
         };
         libName = "codex_harness_translator";
         dependencies = [
@@ -634,13 +634,13 @@ rec {
       };
       "codex-harness-nexus-wire" = rec {
         crateName = "codex-harness-nexus-wire";
-        version = "1.2.1";
+        version = "1.2.4";
         edition = "2021";
         workspace_member = null;
         src = pkgs.fetchgit {
           url = "https://github.com/LiGoldragon/codex-harness-nexus";
-          rev = "63c60da76cbc7dde93a8851247c085b6280e2c5c";
-          sha256 = "089ic1ivw1mjxr4vvcc48wmqbipjspy0v8jgq7kxacgili3cgzv8";
+          rev = "8083f4b06bad5fa34fb7bb944973636d809ba858";
+          sha256 = "08ghq0l3cx5s9fsrqh21v7rbr2nz4f8sw2gp3h7cdv0j8zwh8q80";
         };
         libName = "codex_harness_nexus_wire";
         dependencies = [
@@ -1203,7 +1203,7 @@ rec {
           "default" = [ "std" "general" "errno" ];
           "rustc-dep-of-std" = [ "core" "no_std" ];
         };
-        resolvedDefaultFeatures = [ "auxvec" "elf" "errno" "general" "ioctl" "no_std" "prctl" ];
+        resolvedDefaultFeatures = [ "auxvec" "elf" "errno" "general" "if_ether" "ioctl" "net" "netlink" "no_std" "prctl" "xdp" ];
       };
       "log" = rec {
         crateName = "log";
@@ -2144,7 +2144,7 @@ rec {
           "thread" = [ "linux-raw-sys/prctl" ];
           "use-libc" = [ "libc_errno" "libc" ];
         };
-        resolvedDefaultFeatures = [ "alloc" "default" "event" "fs" "process" "rand" "std" ];
+        resolvedDefaultFeatures = [ "alloc" "default" "event" "fs" "net" "process" "rand" "std" ];
       };
       "rustversion" = rec {
         crateName = "rustversion";

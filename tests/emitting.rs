@@ -14,6 +14,7 @@ use codex_harness::emission::{
     TurnStart_Data,
 };
 use codex_harness::signal::{Credits, Minutes, Percent, Quota, ResetsAt, Server, Socket, Window};
+use codex_harness_nexus_tests::app_server::server_text;
 use codex_harness_nexus_tests::Sandbox;
 use harness::{Event, Offset, SessionId, Tokens, Transcripts};
 use nexus::{Rejection, Unobserved};
@@ -133,7 +134,8 @@ fn serve(mut stream: UnixStream, heard: Heard, answer: Arc<Answer>, lifetime: Op
         .write_all(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n")
         .expect("upgrade");
     let mut answered = 0;
-    while let Ok(Received::Text(text)) = framing::receive(&mut stream) {
+    while let Ok(Received::Text(text)) = framing::receive(&mut stream, signal::MAXIMUM_SIGNAL_BYTES)
+    {
         let message: Value = serde_json::from_str(&text).expect("json");
         // The client's answer to a request of the server's.
         let Some(method) = message["method"].as_str().map(str::to_owned) else {
@@ -165,7 +167,7 @@ fn serve(mut stream: UnixStream, heard: Heard, answer: Arc<Answer>, lifetime: Op
         };
         for message in [notification, request, reply] {
             if stream
-                .write_all(&framing::server_text(&message.to_string()))
+                .write_all(&server_text(&message.to_string()))
                 .is_err()
             {
                 return;
@@ -764,4 +766,265 @@ fn a_socket_that_hangs_holds_no_call_to_another_back() {
         Err(Unobserved::Rejected(Rejection::Unadmitted))
     );
     held.join().expect("the hung socket");
+}
+
+#[test]
+fn the_pages_of_one_list_share_the_emissions_one_time() {
+    // Each page is answered 300 ms after it is asked, and there are three:
+    // within a time of 700 ms the third is not answered, though each call
+    // alone would be.
+    let fake = FakeServer::new(
+        Box::new(|_, params| {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            match params.get("cursor").and_then(Value::as_str) {
+                None => Ok(json!({ "data": ["one"], "nextCursor": "two" })),
+                Some("two") => Ok(json!({ "data": ["two"], "nextCursor": "three" })),
+                Some(_) => Ok(json!({ "data": ["three"], "nextCursor": null })),
+            }
+        }),
+        None,
+    );
+    let began = std::time::Instant::now();
+    assert_eq!(
+        LoadedList_Data {
+            server: fake.server_within(Milliseconds(700)),
+        }
+        .emit(),
+        Err(Unobserved::Unanswered)
+    );
+    assert!(
+        began.elapsed() < std::time::Duration::from_millis(900),
+        "{:?}",
+        began.elapsed()
+    );
+    assert_eq!(fake.requests().len(), 3);
+}
+
+#[test]
+fn a_connection_whose_call_outlasts_its_time_is_kept_with_its_threads() {
+    let fake = FakeServer::new(
+        Box::new(|method, _| match method {
+            "thread/start" => Ok(json!({ "thread": { "id": "held-past-a-late-answer" } })),
+            "account/rateLimits/read" => {
+                std::thread::sleep(std::time::Duration::from_millis(1_500));
+                Ok(json!({}))
+            }
+            _ => Ok(json!({ "data": [], "nextCursor": null })),
+        }),
+        None,
+    );
+    assert_eq!(
+        ThreadStart_Data {
+            server: fake.server(),
+            directory: Directory("/work".into()),
+            model: model(),
+            model_id: model_id(),
+        }
+        .emit(),
+        Ok(Starting_Data::Started(session("held-past-a-late-answer")))
+    );
+    assert_eq!(
+        RateLimitsRead_Data {
+            server: fake.server_within(Milliseconds(300)),
+        }
+        .emit(),
+        Err(Unobserved::Unanswered)
+    );
+    // The connection is kept: Codex unloads nothing, so the thread's Follow
+    // is not told its connection broke, and its time passes quiet.
+    let (_sandbox, transcripts) = empty_transcripts("kept-past-a-late-answer");
+    assert_eq!(
+        Follow_Data {
+            transcripts,
+            session_id: session("held-past-a-late-answer"),
+            offset: Offset(0),
+            milliseconds: Milliseconds(500),
+        }
+        .emit(),
+        Ok(Following_Data::Quiet)
+    );
+    // The next emission is made on that same connection, and answered; the
+    // late answer, its waiter forgotten, is dropped.
+    assert_eq!(
+        LoadedList_Data {
+            server: fake.server(),
+        }
+        .emit(),
+        Ok(Listing_Data::Loaded(vec![]))
+    );
+    assert_eq!(fake.connections.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_server_time_of_zero_or_less_begins_no_call() {
+    let fake = codex();
+    for milliseconds in [0, -1] {
+        assert_eq!(
+            RateLimitsRead_Data {
+                server: fake.server_within(Milliseconds(milliseconds)),
+            }
+            .emit(),
+            Err(Unobserved::Rejected(Rejection::Unadmitted)),
+            "{milliseconds}"
+        );
+    }
+    assert_eq!(fake.connections.load(Ordering::Relaxed), 0);
+    // On a connection opened within a time, a call of no time is not made.
+    assert!(matches!(
+        LoadedList_Data {
+            server: fake.server(),
+        }
+        .emit(),
+        Ok(Listing_Data::Loaded(_))
+    ));
+    assert_eq!(
+        RateLimitsRead_Data {
+            server: fake.server_within(Milliseconds(0)),
+        }
+        .emit(),
+        Err(Unobserved::Rejected(Rejection::Unadmitted))
+    );
+    assert!(fake
+        .requests()
+        .iter()
+        .all(|(method, _)| method == "thread/loaded/list"));
+}
+
+#[test]
+fn a_reset_outcome_not_known_is_unanswered() {
+    let fake = FakeServer::new(
+        Box::new(|_, _| Ok(json!({ "outcome": "aWordNotYetWritten" }))),
+        None,
+    );
+    assert_eq!(
+        ResetConsume_Data {
+            server: fake.server()
+        }
+        .emit(),
+        Err(Unobserved::Unanswered)
+    );
+}
+
+#[test]
+fn an_answer_longer_than_a_signal_is_dropped_unread_and_unanswered() {
+    let fake = FakeServer::new(
+        Box::new(|_, _| {
+            Ok(json!({ "data": ["x".repeat(signal::MAXIMUM_SIGNAL_BYTES)], "nextCursor": null }))
+        }),
+        None,
+    );
+    assert_eq!(
+        LoadedList_Data {
+            server: fake.server_within(Milliseconds(2_000)),
+        }
+        .emit(),
+        Err(Unobserved::Unanswered)
+    );
+}
+
+/// A rollout row that tells a turn began, and one that tells it ended.
+const BEGAN: &str = r#"{"type":"event_msg","payload":{"type":"task_started","turn_id":"t"}}"#;
+const ENDED: &str = r#"{"type":"event_msg","payload":{"type":"task_complete","turn_id":"t"}}"#;
+
+#[test]
+fn a_thread_codex_let_go_has_its_rollout_found_anew() {
+    let fake = codex();
+    let (sandbox, transcripts) = empty_transcripts("let-go");
+    for id in ["unloaded", "archived"] {
+        let first = sandbox.path().join("2026/12/18");
+        std::fs::create_dir_all(&first).expect("a day");
+        let found = first.join(format!("rollout-2026-12-18T01-00-00-{id}.jsonl"));
+        std::fs::write(&found, format!("{BEGAN}\n")).expect("a rollout");
+        let follow = || {
+            Follow_Data {
+                transcripts: transcripts.clone(),
+                session_id: session(id),
+                offset: Offset(0),
+                milliseconds: TIME,
+            }
+            .emit()
+        };
+        let Ok(Following_Data::Followed(followed)) = follow() else {
+            panic!("a follow of {id}");
+        };
+        assert_eq!(followed.event_vector, vec![Event::PromptSubmitted]);
+        // Codex lets the thread go: nothing of it is remembered.
+        match id {
+            "unloaded" => assert_eq!(
+                ThreadUnload_Data {
+                    server: fake.server(),
+                    session_id: session(id),
+                }
+                .emit(),
+                Ok(Stopping_Data::Stopped)
+            ),
+            _ => assert_eq!(
+                ThreadArchive_Data {
+                    server: fake.server(),
+                    session_id: session(id),
+                }
+                .emit(),
+                Ok(Ending_Data::Ended)
+            ),
+        }
+        // Its rollout, gone from where it was found and written again
+        // under another day, is found there by the next Follow.
+        std::fs::remove_file(&found).expect("removed");
+        let second = sandbox.path().join("2026/12/19");
+        std::fs::create_dir_all(&second).expect("a day");
+        std::fs::write(
+            second.join(format!("rollout-2026-12-19T01-00-00-{id}.jsonl")),
+            format!("{ENDED}\n"),
+        )
+        .expect("a rollout");
+        let Ok(Following_Data::Followed(followed)) = follow() else {
+            panic!("a follow of {id} again");
+        };
+        assert_eq!(followed.event_vector, vec![Event::TurnEnded], "{id}");
+    }
+}
+
+#[test]
+fn a_thread_codex_unloaded_is_held_no_more_by_its_connection() {
+    // The server ends the connection after the handshake, the start and the
+    // unload.
+    let fake = FakeServer::new(
+        Box::new(|method, _| match method {
+            "thread/start" => Ok(json!({ "thread": { "id": "unloaded-then-broken" } })),
+            _ => Ok(json!({})),
+        }),
+        Some(3),
+    );
+    assert_eq!(
+        ThreadStart_Data {
+            server: fake.server(),
+            directory: Directory("/work".into()),
+            model: model(),
+            model_id: model_id(),
+        }
+        .emit(),
+        Ok(Starting_Data::Started(session("unloaded-then-broken")))
+    );
+    assert_eq!(
+        ThreadUnload_Data {
+            server: fake.server(),
+            session_id: session("unloaded-then-broken"),
+        }
+        .emit(),
+        Ok(Stopping_Data::Stopped)
+    );
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    // The connection broke, but it held the thread no more: its Follow is
+    // not told so, and ends as its time passes.
+    let (_sandbox, transcripts) = empty_transcripts("unloaded");
+    assert_eq!(
+        Follow_Data {
+            transcripts,
+            session_id: session("unloaded-then-broken"),
+            offset: Offset(0),
+            milliseconds: Milliseconds(300),
+        }
+        .emit(),
+        Ok(Following_Data::Quiet)
+    );
 }

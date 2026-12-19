@@ -1,5 +1,94 @@
 # Upgrades
 
+## 0.3.1 — the tests of Codex Harness Nexus 1.2.4
+
+Holds the scenarios of x9rw, the fix audit's N5 and N9 to N13, on
+harness-nexus 1.5.0 and codex-harness-nexus 1.7.0 (Notion), pinned at
+`8083f4b`, the 1.2.4 commit. The 1.2.2 and 1.2.3 scenarios below, for what
+1.2.2 builds and what 1.2.3 fixes of the audit of the tranche 2 fixes (6nbp),
+stay as they were written. No greeting moves.
+
+| Greeting | tested |
+|---|---|
+| public socket | `2931359523892457800` |
+| meta socket | `4752401567656786409` |
+
+- `tests/daemon.rs`: at its start the Nexus lists each socket a session is
+  kept on before it follows any, a session Up only where Codex lists it
+  loaded; a socket that gives no list (refusing, not reached, unanswered)
+  leaves its sessions Down; a list no translator took is emitted again until
+  one does, while a `List` still counts it as listing nothing; a Nexus that
+  keeps no session emits nothing at its start; a `Configure.FollowTime` of
+  zero or less is `Unconfigured` and changes nothing. The two scenarios that
+  start a Nexus again (`begin`) script the list it now makes first.
+- `tests/matrix_file.rs`: a Matrix whose Follow time is zero or less is not
+  created, and a file that holds one is not read and is left as it is.
+- `tests/configuration.rs`: the tool refuses a Follow time of zero or less
+  and writes nothing.
+- `tests/rollout.rs`: a rollout created under an older day, an older month,
+  an older year or a new day of an older month is seen while its Follow
+  waits.
+- The codex-harness crates are pinned to `8083f4b`, the commit of 1.2.4 on
+  codex-harness-nexus's `notion-harness` branch (the 1.2.2 pin, `63c60da`,
+  is replaced).
+
+For 1.2.3:
+
+- The crates keep no surface for tests alone, so the scenarios read the
+  Nexus as it tells it: `tests/daemon.rs` reads every session through a
+  Subscribe (`observed`), what is kept through the Matrix file (`written`),
+  and whether a loop goes on by the Follows it emits (`follows_stay`), where
+  it read `Codex::observed`, `Codex::matrix` and `Codex::sessions_followed`.
+  `tests/rollout.rs` reads remembering by what a Follow watches, where it read
+  `rollout::remembered_rollout`. A fake app-server's framing, a server's
+  unmasked frames, is `src/lib.rs`'s `app_server`, where it was
+  `framing::server_frame` and `server_text`.
+- `tests/daemon.rs`: every failure reaches the subscriber beside the
+  session's newest change (N12); a reset due whose model has no Latest is
+  dropped and publishes nothing (N12); a `HarnessReset` follows its session
+  where no loop does (N13); a Server time of zero is kept (N9).
+- `tests/emitting.rs`: the pages of one list share the emission's one time;
+  a connection whose call outlasts its time is recycled, its thread's Follow
+  told, and the next emission opens a new one (N10); a Server time of zero
+  or less begins no call, on no connection or an open one (N9); an unknown
+  outcome of a reset's consume is unanswered; an answer longer than a signal
+  is dropped and unanswered; a thread Codex unloaded or archived has its
+  rollout found anew, and is held no more by its connection (N13).
+- `tests/framing.rs`: a message longer than its bound is dropped, whole or in
+  fragments, and the next is read; a length a peer states is not allocated
+  (N13).
+- `tests/matrix_file.rs` and `tests/configuration.rs`: a first Matrix leaves
+  the Nexus's staging file as it is, and the tool refuses a file there
+  before it writes anything of its own (N5); the tool writes a Server time of
+  zero and reports it (N9).
+
+For 1.2.4 (Notion codex-harness-nexus 1.7.0 and harness-nexus 1.5.0):
+
+- `tests/daemon.rs`: the scripted emitter answers each emission with the
+  first answer scripted of its kind (or one that tells it unobserved), keeps
+  what it answered in the order it answered it, can hold one emission's
+  answer until the test opens it (`Scripted::hold`), and can end a Follow
+  with any `Unobserved` (`Followed::unobserved`).
+- New: a row writes no file, and is written with the next change that
+  cannot be read again; a Nexus that starts again reads the rows after the
+  offset written again, and a session Down has its rows read once then
+  rests; a List tells every session, and only a socket that cannot be
+  reached puts its sessions Down (at the start too); a Follow that ends with
+  no outcome in any way takes its session Down; one that ends `Unfollowed`
+  is followed again by a `Configure.Transcripts` and by a kept
+  `HarnessReset`; a reset kept waits out a turn begun by `Sent`; a Stop, an
+  End and a Send that cross a reset hold, and go to the harness brought up.
+- Changed to the Notion: the scenarios that read rows, work in flight or an
+  adopted session's offset from the file (a row writes no file now); the
+  list at the start and a `List` no translator took (as they were); the
+  start's Follows (a session Down is read once).
+- `tests/emitting.rs`: a connection whose call outlasts its time is kept,
+  with its threads, and the next emission is made on it, where 1.2.3
+  recycled it.
+- `tests/matrix_file.rs`: `changed_beyond_rows`, where it was
+  `changed_beyond_offsets`.
+- `tests/datoms.rs`: the Notion's by-hand Follow time, 600000.
+
 ## 0.3.0 — the tests of Codex Harness Nexus 1.2.1, in a repository of their own
 
 The tests move here from codex-harness-nexus (audit A4, vision testing),

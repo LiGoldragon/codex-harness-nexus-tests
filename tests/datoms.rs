@@ -187,9 +187,9 @@ fn the_meta_inputs_of_the_notion_are_read_and_answered_as_they_were_asked() {
             "Configured.Latest.{\n  Astra.Medium\n  gpt-6.4-astra }",
         ),
         (
-            "Configure.FollowTime.60000",
-            "Configured.FollowTime.60000",
-            "Configured.FollowTime.60000",
+            "Configure.FollowTime.600000",
+            "Configured.FollowTime.600000",
+            "Configured.FollowTime.600000",
         ),
     ] {
         let meta::Input::Configure(set) = read::<meta::Input>(asked);

@@ -4,7 +4,7 @@
 //! time passes and Broken when its connection breaks. Each scenario's
 //! transcripts are in a sandbox of its own.
 
-use codex_harness::codex::rollout::{events, follow, remembered_rollout, Followed, Watched};
+use codex_harness::codex::rollout::{events, follow, Followed, Watched};
 use codex_harness_nexus_tests::Sandbox;
 use harness::{Event, Failure, Offset, Tokens};
 use std::time::{Duration, Instant};
@@ -187,7 +187,6 @@ fn a_rollout_once_found_is_remembered_and_not_looked_for_again() {
     let followed = follow(transcripts, "kept", Offset(0), LONG, None).expect("a follow");
     assert_eq!(told(followed), Some(vec![Event::PromptSubmitted]));
     let path = first_day.join("rollout-2026-12-19T01-00-00-kept.jsonl");
-    assert_eq!(remembered_rollout(transcripts, "kept"), Some(path.clone()));
     // A second file of the same id, which a search could find, is never
     // looked at: the rollout remembered is the one followed.
     let second_day = directory.join("2026/12/18");
@@ -239,4 +238,62 @@ fn a_follow_of_a_rollout_that_never_comes_ends_quiet_when_its_time_passes() {
     let directory = sandbox.path();
     std::fs::create_dir_all(directory.join("2026/12/19")).expect("a day");
     quiet_within_its_time(directory.to_str().expect("a path"), "nobody");
+}
+
+/// A Follow whose rollout is not written yet, the transcripts holding
+/// `days` already, the newest last: the rollout created under `created`
+/// while it waits is seen, at once, with what it holds.
+fn seen_under(label: &str, days: &[&str], created: &str, session: &'static str) {
+    let sandbox = Sandbox::new(label);
+    let directory = sandbox.path();
+    for day in days {
+        std::fs::create_dir_all(directory.join(day)).expect("a day");
+    }
+    let transcripts = directory.to_str().expect("a path").to_owned();
+    let writer = {
+        let day = directory.join(created);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            std::fs::create_dir_all(&day).expect("its day");
+            let path = day.join(format!("rollout-2026-12-01T01-00-00-{session}.jsonl"));
+            std::fs::write(&path, format!("{STARTED}\n")).expect("written");
+        })
+    };
+    let began = Instant::now();
+    let followed = follow(&transcripts, session, Offset(0), LONG, None).expect("a follow");
+    assert_eq!(
+        told(followed),
+        Some(vec![Event::PromptSubmitted]),
+        "{created}"
+    );
+    // Seen while that Follow waits, not when its time has passed.
+    assert!(began.elapsed() < LONG / 2, "{:?}", began.elapsed());
+    writer.join().expect("the writer");
+}
+
+#[test]
+fn a_rollout_created_under_an_older_day_is_seen_while_its_follow_waits() {
+    seen_under(
+        "rollout-older-day",
+        &["2026/12/17", "2026/12/18", "2026/12/19"],
+        "2026/12/18",
+        "older",
+    );
+}
+
+#[test]
+fn a_rollout_created_under_an_older_month_or_year_is_seen_while_its_follow_waits() {
+    let days = ["2025/12/31", "2026/11/30", "2026/12/19"];
+    seen_under("rollout-older-month", &days, "2026/11/30", "month");
+    seen_under("rollout-older-year", &days, "2025/12/31", "year");
+}
+
+#[test]
+fn a_rollout_created_under_a_new_day_of_an_older_month_is_seen_while_its_follow_waits() {
+    seen_under(
+        "rollout-new-older-day",
+        &["2026/11/30", "2026/12/19"],
+        "2026/11/15",
+        "fresh",
+    );
 }

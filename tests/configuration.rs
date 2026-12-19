@@ -149,3 +149,98 @@ fn what_is_not_a_configuration_writes_nothing() {
     assert!(!file.exists());
     assert!(!tool(&[]).status.success());
 }
+
+#[test]
+fn a_follow_time_of_zero_or_less_is_refused_and_nothing_is_written() {
+    let sandbox = Sandbox::new("configuration-unfollowable");
+    let directory = sandbox.path();
+    let file = directory.join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+    for milliseconds in ["0", "-1", "-60000"] {
+        let output = tool(&[
+            file.to_str().expect("path"),
+            &format!("{{ {{ /run/codex.sock 60000 }} /sessions {EVERY_LATEST} {milliseconds} }}"),
+        ]);
+        assert!(!output.status.success(), "{milliseconds}: {output:?}");
+        // Refused as a Follow time, not as text that is no configuration.
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("zero or less"),
+            "{milliseconds}: {output:?}"
+        );
+        assert!(!file.exists(), "{milliseconds}");
+        assert!(!directory
+            .join(format!(
+                "{}.next",
+                codex_harness_nexus_wire::MATRIX_FILE_NAME
+            ))
+            .exists());
+    }
+    // The least time above zero is written.
+    let output = tool(&[
+        file.to_str().expect("path"),
+        &format!("{{ {{ /run/codex.sock 60000 }} /sessions {EVERY_LATEST} 1 }}"),
+    ]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        MatrixFile::at(&file)
+            .read()
+            .expect("the archive")
+            .configuration
+            .milliseconds,
+        Milliseconds(1)
+    );
+}
+
+#[test]
+fn a_file_that_is_there_is_refused_before_the_tool_writes_anything_of_its_own() {
+    let sandbox = Sandbox::new("configuration-beside-staging");
+    let directory = sandbox.path();
+    let name = codex_harness_nexus_wire::MATRIX_FILE_NAME;
+    let path = directory.join(name);
+    MatrixFile::at(&path)
+        .write(&codex_harness_nexus_wire::matrix_file::Matrix::of(
+            configuration(),
+        ))
+        .expect("a file");
+    // The Nexus is writing its next Matrix: its staging file is there.
+    let staging = directory.join(format!("{name}.next"));
+    std::fs::write(&staging, b"the Nexus's bytes in flight").expect("staged");
+    let before = std::fs::read(&path).expect("the file");
+    let output = tool(&[
+        path.to_str().expect("path"),
+        &format!("{{ {{ /run/other.sock 5000 }} /other/sessions {EVERY_LATEST} 5000 }}"),
+    ]);
+    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(std::fs::read(&path).expect("the file"), before);
+    assert_eq!(
+        std::fs::read(&staging).expect("the staging file"),
+        b"the Nexus's bytes in flight"
+    );
+    let mut names: Vec<String> = std::fs::read_dir(directory)
+        .expect("the directory")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    assert_eq!(names, vec![name.to_owned(), format!("{name}.next")]);
+}
+
+#[test]
+fn a_server_time_of_zero_is_written_and_reported() {
+    let sandbox = Sandbox::new("configuration-server-zero");
+    let file = sandbox
+        .path()
+        .join(codex_harness_nexus_wire::MATRIX_FILE_NAME);
+    let output = tool(&[
+        file.to_str().expect("path"),
+        &format!("{{ {{ /run/codex.sock 0 }} /home/li/.codex/sessions {EVERY_LATEST} 45000 }}"),
+    ]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(!output.stderr.is_empty(), "{output:?}");
+    let matrix = MatrixFile::at(&file).read().expect("the archive");
+    assert_eq!(matrix.configuration.server.milliseconds, Milliseconds(0));
+}

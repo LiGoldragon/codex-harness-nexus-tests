@@ -1,6 +1,6 @@
 //! The Matrix and the file it is kept in, through the public surface of
 //! `codex-harness-nexus-wire`: what is written is what is read, what changes
-//! beyond the offsets, a file of an earlier format refused, and the first
+//! beyond the rows, a file of an earlier format refused, and the first
 //! Matrix created only where there is none. Each scenario on the filesystem
 //! is in a sandbox of its own.
 
@@ -105,39 +105,41 @@ fn a_first_matrix_is_created_only_where_there_is_none() {
 }
 
 #[test]
-fn a_matrix_that_moved_only_its_offsets_is_not_changed_beyond_them() {
+fn a_matrix_that_moved_only_its_rows_is_not_changed_beyond_them() {
     let mut written = matrix(every());
     written.sessions.0.push(kept());
+    // A row moves the offset, the state, the tokens and the work in flight:
+    // none of it is what cannot be read again.
     let mut held = written.clone();
     held.sessions.0[0].offset = Offset(4096);
-    assert!(!held.changed_beyond_offsets(&written));
-    let mut worked = held.clone();
-    worked.sessions.0[0]
-        .work_id_vector
-        .push(WorkId("b2".into()));
-    assert!(worked.changed_beyond_offsets(&written));
-    let mut counted = held.clone();
-    counted.sessions.0[0].observed.tokens = Tokens(60_000);
-    assert!(counted.changed_beyond_offsets(&written));
-    let mut flowing = held.clone();
-    flowing.sessions.0[0].observed.state = State::Flowing(harness::Flow::Working);
-    assert!(flowing.changed_beyond_offsets(&written));
+    held.sessions.0[0].work_id_vector.push(WorkId("b2".into()));
+    held.sessions.0[0].observed.tokens = Tokens(60_000);
+    held.sessions.0[0].observed.state = State::Flowing(harness::Flow::Working);
+    assert!(!held.changed_beyond_rows(&written));
+    // A session's harness up or down, its socket, its directory, a reset kept
+    // or done, a Configure, a session kept or kept no more: each is.
     let mut down = held.clone();
     down.sessions.0[0].observed.presence = Presence::Down;
-    assert!(down.changed_beyond_offsets(&written));
+    assert!(down.changed_beyond_rows(&written));
     let mut moved = held.clone();
     moved.sessions.0[0].socket = Socket("/example/run/other.sock".into());
-    assert!(moved.changed_beyond_offsets(&written));
+    assert!(moved.changed_beyond_rows(&written));
+    let mut elsewhere = held.clone();
+    elsewhere.sessions.0[0].directory = capsule::signal::Directory("/elsewhere".into());
+    assert!(elsewhere.changed_beyond_rows(&written));
+    let mut another = held.clone();
+    another.sessions.0[0].observed.session_id = SessionId("another".into());
+    assert!(another.changed_beyond_rows(&written));
     let mut waiting = held.clone();
     waiting.resets.0.push(SessionId("other".into()));
-    assert!(waiting.changed_beyond_offsets(&written));
+    assert!(waiting.changed_beyond_rows(&written));
     let mut configured = held.clone();
     configured.configuration.server.milliseconds = Milliseconds(5_000);
-    assert!(configured.changed_beyond_offsets(&written));
+    assert!(configured.changed_beyond_rows(&written));
     let mut timed = held.clone();
     timed.configuration.milliseconds = Milliseconds(5_000);
-    assert!(timed.changed_beyond_offsets(&written));
-    assert!(matrix(every()).changed_beyond_offsets(&written));
+    assert!(timed.changed_beyond_rows(&written));
+    assert!(matrix(every()).changed_beyond_rows(&written));
 }
 
 #[test]
@@ -240,4 +242,109 @@ fn a_file_of_an_earlier_format_is_refused_and_left_as_it_is() {
         );
         assert_eq!(std::fs::read(&path).expect("read"), archive.bytes());
     }
+}
+
+/// A Matrix whose Follow time is the one given.
+fn matrix_following(milliseconds: i64) -> Matrix {
+    let mut held = matrix(every());
+    held.configuration.milliseconds = Milliseconds(milliseconds);
+    held
+}
+
+#[test]
+fn a_matrix_whose_follow_time_is_zero_or_less_is_not_created_and_nothing_is_written() {
+    let sandbox = Sandbox::new("matrix-unfollowable-created");
+    let directory = sandbox.path();
+    let file = MatrixFile::in_state(directory);
+    for milliseconds in [0, -1, i64::MIN] {
+        assert!(
+            matches!(
+                file.create(&matrix_following(milliseconds)),
+                Err(MatrixFileError::FollowTimeNotKept { milliseconds: refused, .. })
+                    if refused == Milliseconds(milliseconds)
+            ),
+            "{milliseconds}"
+        );
+        assert!(!directory.join(MATRIX_FILE_NAME).exists());
+        assert!(!directory.join(format!("{MATRIX_FILE_NAME}.next")).exists());
+    }
+    // The least time above zero is kept.
+    file.create(&matrix_following(1)).expect("created");
+    assert_eq!(file.read().expect("read"), matrix_following(1));
+}
+
+#[test]
+fn a_file_whose_follow_time_is_zero_or_less_is_not_read_and_left_as_it_is() {
+    for milliseconds in [0, -60_000] {
+        let sandbox = Sandbox::new(&format!("matrix-unfollowable-read{milliseconds}"));
+        let directory = sandbox.path();
+        let file = MatrixFile::in_state(directory);
+        // As a Nexus of 1.2.1, which kept such a time, wrote it.
+        let mut held = matrix_following(milliseconds);
+        held.sessions.0.push(kept());
+        file.write(&held).expect("written");
+        let path = directory.join(MATRIX_FILE_NAME);
+        let before = std::fs::read(&path).expect("the file");
+        assert!(
+            matches!(
+                file.read(),
+                Err(MatrixFileError::FollowTimeNotKept { milliseconds: refused, .. })
+                    if refused == Milliseconds(milliseconds)
+            ),
+            "{milliseconds}"
+        );
+        assert_eq!(std::fs::read(&path).expect("the file"), before);
+    }
+}
+
+/// Every name in a directory, in order.
+fn names(directory: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(directory)
+        .expect("the directory")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_first_matrix_leaves_the_nexuss_staging_file_as_it_is() {
+    let sandbox = Sandbox::new("matrix-create-beside-staging");
+    let directory = sandbox.path();
+    let file = MatrixFile::in_state(directory);
+    // A Nexus writing at the same time: its staging file is there.
+    let staging = directory.join(format!("{MATRIX_FILE_NAME}.next"));
+    std::fs::write(&staging, b"the Nexus's bytes in flight").expect("staged");
+    let first = matrix(every());
+    file.create(&first).expect("created");
+    assert_eq!(file.read().expect("read"), first);
+    assert_eq!(
+        std::fs::read(&staging).expect("the staging file"),
+        b"the Nexus's bytes in flight"
+    );
+    // A file there now: refused before anything of its own is written, and
+    // the Nexus's staging file is still as it was.
+    assert!(matches!(
+        file.create(&matrix(Vec::new())),
+        Err(MatrixFileError::Present { .. })
+    ));
+    assert_eq!(file.read().expect("read"), first);
+    assert_eq!(
+        std::fs::read(&staging).expect("the staging file"),
+        b"the Nexus's bytes in flight"
+    );
+    // Nothing of its own is left beside them.
+    assert_eq!(
+        names(directory),
+        vec![
+            MATRIX_FILE_NAME.to_owned(),
+            format!("{MATRIX_FILE_NAME}.next")
+        ]
+    );
 }
