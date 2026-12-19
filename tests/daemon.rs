@@ -10,10 +10,10 @@ use capsule::signal::{
     Directory, Latest, Latests, Milliseconds, Model, ModelId, QuintupleEffort, SextupleEffort,
 };
 use codex_harness::emission::{
-    Emission, Ending_Data, Follow_Data, Following_Data, Following_Data_Followed_Data,
-    Interrupting_Data, Listing_Data, LoadedList_Data, Metering_Data, Outcome, RateLimitsRead_Data,
-    Redeeming_Data, ResetConsume_Data, Resuming_Data, Sending_Data, Starting_Data, Stopping_Data,
-    ThreadArchive_Data, ThreadResume_Data, ThreadStart_Data, ThreadUnload_Data, TurnStart_Data,
+    Emission, Ending_Data, Follow, Following_Data, Following_Data_Followed_Data, Interrupting_Data,
+    Listing_Data, LoadedList, Metering_Data, Outcome, RateLimitsRead, Redeeming_Data, ResetConsume,
+    Resuming_Data, Sending_Data, Starting_Data, Stopping_Data, ThreadArchive, ThreadResume,
+    ThreadStart, ThreadUnload, TurnStart,
 };
 use codex_harness::matrix::{Configuration, Kept};
 use codex_harness::meta::Set;
@@ -149,7 +149,7 @@ impl Scripted {
             .collect()
     }
 
-    fn follows(&self) -> Vec<Follow_Data> {
+    fn follows(&self) -> Vec<Follow> {
         self.asked
             .lock()
             .unwrap()
@@ -387,7 +387,7 @@ fn start_emits_the_thread_then_follows_from_the_start_and_keeps_the_session() {
     let fixture = started_fixture("start", vec![]);
     assert_eq!(
         fixture.scripted.asked(),
-        vec![Emission::ThreadStart(ThreadStart_Data {
+        vec![Emission::ThreadStart(ThreadStart {
             server: server("/run/codex.sock"),
             directory: Directory("/work".into()),
             model: astra(),
@@ -397,7 +397,7 @@ fn start_emits_the_thread_then_follows_from_the_start_and_keeps_the_session() {
     // The id of the model's Latest, whatever the effort the model carries.
     assert_eq!(
         fixture.scripted.follows(),
-        vec![Follow_Data {
+        vec![Follow {
             transcripts: Transcripts("/sessions".into()),
             session_id: session("s1"),
             offset: Offset(0),
@@ -732,7 +732,7 @@ fn stop_unloads_the_thread_and_the_session_is_down_and_rests() {
     );
     assert_eq!(
         fixture.scripted.asked()[1],
-        Emission::ThreadUnload(ThreadUnload_Data {
+        Emission::ThreadUnload(ThreadUnload {
             server: server("/run/codex.sock"),
             session_id: session("s1"),
         })
@@ -768,7 +768,7 @@ fn resume_brings_the_thread_up_again_and_follows_from_the_offset_kept() {
     );
     assert_eq!(
         fixture.scripted.asked()[2],
-        Emission::ThreadResume(ThreadResume_Data {
+        Emission::ThreadResume(ThreadResume {
             server: server("/run/codex.sock"),
             session_id: session("s1"),
             model: astra(),
@@ -831,7 +831,7 @@ fn send_and_interrupt_carry_their_emission_and_codexs_refusal() {
     );
     assert_eq!(
         fixture.scripted.asked()[1],
-        Emission::TurnStart(TurnStart_Data {
+        Emission::TurnStart(TurnStart {
             server: server("/run/codex.sock"),
             session_id: session("s1"),
             message,
@@ -936,7 +936,7 @@ fn end_archives_the_thread_and_the_session_is_kept_no_more() {
     );
     assert_eq!(
         fixture.scripted.asked()[1],
-        Emission::ThreadArchive(ThreadArchive_Data {
+        Emission::ThreadArchive(ThreadArchive {
             server: server("/run/codex.sock"),
             session_id: session("s1"),
         })
@@ -990,10 +990,10 @@ fn list_asks_each_server_a_session_is_kept_on_and_sets_each_presence() {
     assert_eq!(
         asked[2..4],
         [
-            Emission::LoadedList(LoadedList_Data {
+            Emission::LoadedList(LoadedList {
                 server: server("/run/codex.sock")
             }),
-            Emission::LoadedList(LoadedList_Data {
+            Emission::LoadedList(LoadedList {
                 server: server("/run/other.sock")
             }),
         ]
@@ -1295,7 +1295,7 @@ fn a_reset_due_whose_model_has_no_latest_is_dropped_and_publishes_nothing_new() 
     // the start, and the reset is kept no more.
     assert_eq!(
         fixture.scripted.asked(),
-        vec![Emission::LoadedList(LoadedList_Data {
+        vec![Emission::LoadedList(LoadedList {
             server: server("/run/codex.sock")
         })]
     );
@@ -1495,13 +1495,13 @@ fn meter_and_redeem_carry_their_emission_and_codexs_refusal() {
     );
     assert_eq!(
         fixture.scripted.asked()[0],
-        Emission::RateLimitsRead(RateLimitsRead_Data {
+        Emission::RateLimitsRead(RateLimitsRead {
             server: server("/run/codex.sock")
         })
     );
     assert_eq!(
         fixture.scripted.asked()[2],
-        Emission::ResetConsume(ResetConsume_Data {
+        Emission::ResetConsume(ResetConsume {
             server: server("/run/codex.sock")
         })
     );
@@ -1646,7 +1646,7 @@ fn configure_changes_the_matrix_and_keeps_it_whole() {
     );
     assert_eq!(
         fixture.scripted.asked()[0],
-        Emission::ThreadStart(ThreadStart_Data {
+        Emission::ThreadStart(ThreadStart {
             server: server("/example/run/codex.sock"),
             directory: Directory("/work".into()),
             model: astra(),
@@ -1670,7 +1670,7 @@ fn a_session_started_before_a_configure_stays_on_the_server_it_was_started_on() 
     Input::Stop(session("s1")).answer(&fixture.codex);
     assert_eq!(
         fixture.scripted.asked()[1],
-        Emission::ThreadUnload(ThreadUnload_Data {
+        Emission::ThreadUnload(ThreadUnload {
             server: server("/run/codex.sock"),
             session_id: session("s1"),
         })
@@ -1836,7 +1836,7 @@ fn a_kept_session_is_called_on_its_own_socket_within_the_time_configured_now() {
     Input::Stop(session("s1")).answer(&fixture.codex);
     assert_eq!(
         fixture.scripted.asked()[1],
-        Emission::ThreadUnload(ThreadUnload_Data {
+        Emission::ThreadUnload(ThreadUnload {
             server: Server {
                 socket: socket("/run/codex.sock"),
                 milliseconds: Milliseconds(5_000),
@@ -2007,10 +2007,10 @@ fn at_its_start_the_nexus_lists_each_socket_then_reads_each_sessions_rows_again(
     assert_eq!(
         fixture.scripted.asked(),
         vec![
-            Emission::LoadedList(LoadedList_Data {
+            Emission::LoadedList(LoadedList {
                 server: server("/run/codex.sock")
             }),
-            Emission::LoadedList(LoadedList_Data {
+            Emission::LoadedList(LoadedList {
                 server: server("/run/other.sock")
             }),
         ]
@@ -2173,7 +2173,7 @@ fn at_its_start_a_list_no_translator_took_is_emitted_again_until_one_does() {
         matrix,
     );
     fixture.codex.begin();
-    let list = Emission::LoadedList(LoadedList_Data {
+    let list = Emission::LoadedList(LoadedList {
         server: server("/run/codex.sock"),
     });
     assert_eq!(

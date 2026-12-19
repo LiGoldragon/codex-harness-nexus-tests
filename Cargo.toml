@@ -1,11 +1,11 @@
 [package]
 name = "codex-harness-nexus-tests"
-version = "0.3.6"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.89"
 publish = false
 
-# The tests of Codex Harness Nexus 1.2.8, run through the public surface of
+# The tests of Codex Harness Nexus 1.3.0, run through the public surface of
 # its crates, taken by git at the commit whose behaviour they test. A new
 # commit is tested by repinning that rev in the workspace dependencies below,
 # the one place it is written: the flake builds the Codex Harness package
@@ -14,10 +14,10 @@ publish = false
 [workspace]
 
 [workspace.dependencies]
-codex-harness-contract = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
-codex-harness-nexus-wire = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
-codex-harness-nexus-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "d4c29f6912ac6e5db82cc375077797dd3586e6f2" }
+codex-harness-contract = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "04885febd4734cef104397bcb70923b501755c69" }
+codex-harness-nexus-wire = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "04885febd4734cef104397bcb70923b501755c69" }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "04885febd4734cef104397bcb70923b501755c69" }
+codex-harness-nexus-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "04885febd4734cef104397bcb70923b501755c69" }
 
 [features]
 default = []
@@ -25,25 +25,33 @@ default = []
 # by (the WebSocket frames, the rollout, each emission against an
 # app-server), the datoms of the Notion's "By hand", and the configuration
 # tool the package builds under them.
-text = ["codex-harness-contract/codex", "codex-harness-nexus-translator/text", "dep:translator-contract", "dep:translator-serving", "dep:datom-codec", "dep:serde_json"]
+text = ["codex-harness-contract/codex", "codex-harness-nexus-translator/text", "dep:translator-contract", "dep:translator-serving", "dep:datom-codec", "dep:serde_json", "dep:nix"]
 
 [dependencies]
 codex-harness-contract.workspace = true
 codex-harness-nexus-wire.workspace = true
 codex-harness-nexus.workspace = true
 codex-harness-nexus-translator.workspace = true
-capsule = { package = "capsule-contract", git = "https://github.com/LiGoldragon/capsule-nexus", rev = "e536d5da838f36237e008fcb1711781c2ae73c99" }
-loom = { git = "https://github.com/LiGoldragon/message-nexus", rev = "78a777cc4d7981faf47106f9f1096bc22d6ca41f" }
-message = { git = "https://github.com/LiGoldragon/message-nexus", rev = "78a777cc4d7981faf47106f9f1096bc22d6ca41f" }
-harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "1baa0d911f8ce018edc860c225a91ca54b4902e9", default-features = false }
-signal = { git = "https://github.com/LiGoldragon/signal", rev = "f8483cd7f8ad45ccf4067768bc8999a6b3ecfa6f", default-features = false }
-nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
-nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "7708f8fd1e6dbea514946018f1b471e186bc4ab0", default-features = false }
-shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "ec4980317a06b2d0c2d3430e6d4f9e6dd47c7eb0", default-features = false, features = ["unix"] }
-translator-contract = { git = "https://github.com/LiGoldragon/translator", rev = "1c5c8f17baf1788da7d00723d6964fba2a10510c", default-features = false, optional = true }
-translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "1c5c8f17baf1788da7d00723d6964fba2a10510c", default-features = false, optional = true }
+capsule = { package = "capsule-contract", git = "https://github.com/LiGoldragon/capsule-nexus", rev = "f779ba59ffbd5e92edcc5f9bbaa074aa75741685" }
+# message 0.2.0 and loom 1.3.0, both from signal-message-nexus; no crate is
+# taken from message-nexus any more.
+loom = { git = "https://github.com/LiGoldragon/signal-message-nexus", rev = "865d0e4fa0cec37f70fd3cfc51a65133cce329dc" }
+message = { git = "https://github.com/LiGoldragon/signal-message-nexus", rev = "865d0e4fa0cec37f70fd3cfc51a65133cce329dc" }
+harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "66a018e340014b9675fe640ac731211a24465910", default-features = false }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "1ba7c856c48da8bea78868ddb0026eea5d091a16", default-features = false }
+nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "b066d9d26f75058f3d38c198036e53c1d1d20a2b", default-features = false }
+nexus-serving = { git = "https://github.com/LiGoldragon/nexus", rev = "b066d9d26f75058f3d38c198036e53c1d1d20a2b", default-features = false }
+# The translator root at the revision the nexus crates and the translator
+# sub-crates themselves name (0.14.0); the sub-crates are pinned together at
+# one revision. The graph holds one translator.
+shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "6c878ba8cc8ab7ae1de89b3a5dbd7a91f62cbcd1", default-features = false, features = ["unix"] }
+translator-contract = { git = "https://github.com/LiGoldragon/translator", rev = "ff0629ac3d71b6ff54d237e81fb5611dc7382f47", default-features = false, optional = true }
+translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "ff0629ac3d71b6ff54d237e81fb5611dc7382f47", default-features = false, optional = true }
 datom-codec = { git = "https://github.com/LiGoldragon/datom-codec", rev = "f95dddeecaddf1a2ce9314e653c68862cc575e4d", optional = true }
 serde_json = { version = "1", optional = true }
+# The process group of a launched pair, ended with killpg as the translator's
+# own contract crate ends one.
+nix = { version = "0.30", default-features = false, features = ["signal"], optional = true }
 tokio = { version = "1.53", default-features = false, features = ["rt", "time"] }
 futures-util = { version = "0.3", default-features = false }
 rkyv = { version = "0.8", default-features = false, features = ["std", "bytecheck", "little_endian", "pointer_width_32", "unaligned"] }

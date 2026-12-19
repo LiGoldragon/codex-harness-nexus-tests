@@ -7,7 +7,7 @@
 //! sockets and Matrix file are in sandboxes of their own.
 
 use capsule::signal::{Directory, Latests, Milliseconds, Model, SextupleEffort};
-use codex_harness::emission::{Emission, Listing_Data, LoadedList_Data, Outcome};
+use codex_harness::emission::{Emission, Listing_Data, LoadedList, Outcome};
 use codex_harness::matrix::{Configuration, Kept};
 use codex_harness::signal::{Answerable, Input, Observed, Output, Presence, Server, Socket};
 use codex_harness_nexus::{Codex, Emitter};
@@ -131,7 +131,7 @@ fn reached_and_unanswered(label: &str, handshake: Handshake) {
     let failing = FailingServer::new(handshake);
     let server = within(&failing.socket_path());
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: server.clone()
         }
         .emit(),
@@ -162,7 +162,7 @@ fn a_list_whose_initialize_codex_refuses_is_unlisted_with_its_code_and_its_sessi
     let failing = FailingServer::new(Handshake::InitializeRefused(-32600));
     let server = within(&failing.socket_path());
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: server.clone()
         }
         .emit(),
@@ -191,7 +191,7 @@ fn a_list_whose_second_page_is_slow_is_unanswered_and_its_sessions_stay() {
     );
     let server = within(&fake.socket_path());
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: server.clone()
         }
         .emit(),
@@ -207,7 +207,7 @@ fn control_a_list_on_a_socket_that_cannot_be_connected_to_is_unadmitted_and_its_
     let socket = sandbox.path().join("codex.sock");
     let server = within(&socket);
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: server.clone()
         }
         .emit(),

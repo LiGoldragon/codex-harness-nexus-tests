@@ -1,5 +1,47 @@
 # Upgrades
 
+## 0.4.0 — the tests of Codex Harness Nexus 1.3.0: the repin of 82n3, and the pair's group ended with killpg
+
+Follows the code's 1.3.0 (ethos-zero 52.0.1, signal 18, nexus 0.18, translator
+0.14.1). **Both greetings move**, and the tests pin the new values; 147 tests
+(144 before: two more in `tests/contract.rs`, one in `tests/process.rs`).
+
+| Greeting | 0.3.6 (1.2.8) | 0.4.0 (1.3.0) |
+|---|---|---|
+| public socket | `8241496181835172281` | `310933609081210913` |
+| meta socket | `-9000598215315280011` | `-7711053364229943004` |
+
+- **The repin's rules.** `tests/contract.rs` reads `<X as Greeting>::GREETING`
+  and `::greeting()`/`::receipt()` (`Contracted` is read only for a type's own
+  `CONTRACT_DIGEST`); the per-file `DIGEST` constants are gone, so the
+  public `Input`'s digest is checked as its pinned own digest composed with
+  the digests of what it names (message 0.2.0 among them), the greeting as
+  the `Input`'s composed with the `Output`'s, and the Matrix's own
+  `Configuration` digest (`-8339553434683042459`) is pinned. The ten emission
+  structs the tests build are named as the emission names them
+  (`ThreadStart`, ..., `Follow`; they were `..._Data`); the outcomes keep
+  their `_Data` names.
+- **The pair's group is ended with `killpg` (audit yv3h).** `Pair`'s drop no
+  longer runs the `kill` program and ignores what it says: it sends `SIGKILL`
+  to the pair's process group with `nix::sys::signal::killpg` (as translator's
+  contract crate does, at `ff0629a`), waits for the pair, and tells a failure
+  on standard error (a group already gone, `ESRCH`, has nothing left to end).
+  `nix` 0.30 (feature `signal`) is a dependency of the `text` feature.
+- **A dropped pair leaves nothing behind (yv3h).** New test
+  `a_dropped_pair_leaves_no_nexus_or_translator_process_behind`: it starts the
+  pair, waits for the public socket, reads the group from `/proc` (a Nexus
+  and a translator are in it), drops the pair, and waits for the group to be
+  empty.
+- **The message version is named alike** in every comment: `message` 0.2.0
+  and `loom` 1.3.0, from signal-message-nexus `865d0e4`.
+- **Pins.** codex-harness-nexus is named at `04885fe` (Codex 1.3.0, on its
+  `notion-harness` branch), was `d4c29f6`; ethos-zero `ffd49c2` (through the
+  crates, in the lock); signal `1ba7c85`; nexus `b066d9d`; translator
+  sub-crates together at `ff0629a`, root `6c878ba`; harness-nexus-library
+  `66a018e`; capsule-nexus `f779ba5` (1.3.1); signal-message-nexus `865d0e4`;
+  datom-codec `f95ddde` and protos `e1d7e96` unchanged. Cargo.lock and
+  Cargo.nix are regenerated.
+
 ## 0.3.6 — the tests of Codex Harness Nexus 1.2.8
 
 Follows the code's 1.2.8: the Capsule's contract is repinned to capsule-nexus

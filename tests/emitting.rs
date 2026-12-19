@@ -6,11 +6,10 @@
 
 use capsule::signal::{Directory, Milliseconds, Model, ModelId, QuintupleEffort, SextupleEffort};
 use codex_harness::emission::{
-    Emission, Ending_Data, Follow_Data, Following_Data, Interrupting_Data, Listing_Data,
-    LoadedList_Data, Metering_Data, Outcome, RateLimitsRead_Data, Redeeming_Data,
-    ResetConsume_Data, Resuming_Data, Sending_Data, Starting_Data, Stopping_Data,
-    ThreadArchive_Data, ThreadResume_Data, ThreadStart_Data, ThreadUnload_Data, TurnInterrupt_Data,
-    TurnStart_Data,
+    Emission, Ending_Data, Follow, Following_Data, Interrupting_Data, Listing_Data, LoadedList,
+    Metering_Data, Outcome, RateLimitsRead, Redeeming_Data, ResetConsume, Resuming_Data,
+    Sending_Data, Starting_Data, Stopping_Data, ThreadArchive, ThreadResume, ThreadStart,
+    ThreadUnload, TurnInterrupt, TurnStart,
 };
 use codex_harness::signal::{Credits, Minutes, Percent, Quota, ResetsAt, Server, Socket, Window};
 use codex_harness_nexus_tests::app_server::FakeServer;
@@ -81,7 +80,7 @@ fn codex() -> FakeServer {
 #[test]
 fn a_thread_starts_with_its_model_its_effort_and_its_directory() {
     let fake = codex();
-    let started = ThreadStart_Data {
+    let started = ThreadStart {
         server: fake.server(),
         directory: Directory("/home/li/primary".into()),
         model: model(),
@@ -112,7 +111,7 @@ fn every_effort_is_told_in_the_word_codex_takes() {
         (Model::Sol(SextupleEffort::Ultra), "ultra"),
     ];
     for (model, _) in &efforts {
-        ThreadResume_Data {
+        ThreadResume {
             server: fake.server(),
             session_id: session("s"),
             model: model.clone(),
@@ -138,7 +137,7 @@ fn every_effort_is_told_in_the_word_codex_takes() {
 fn a_thread_is_resumed_unloaded_and_archived_by_its_id() {
     let fake = codex();
     assert_eq!(
-        ThreadResume_Data {
+        ThreadResume {
             server: fake.server(),
             session_id: session("abc"),
             model: model(),
@@ -148,7 +147,7 @@ fn a_thread_is_resumed_unloaded_and_archived_by_its_id() {
         Ok(Resuming_Data::Resumed)
     );
     assert_eq!(
-        ThreadUnload_Data {
+        ThreadUnload {
             server: fake.server(),
             session_id: session("abc"),
         }
@@ -156,7 +155,7 @@ fn a_thread_is_resumed_unloaded_and_archived_by_its_id() {
         Ok(Stopping_Data::Stopped)
     );
     assert_eq!(
-        ThreadArchive_Data {
+        ThreadArchive {
             server: fake.server(),
             session_id: session("abc"),
         }
@@ -182,7 +181,7 @@ fn a_thread_is_resumed_unloaded_and_archived_by_its_id() {
 fn the_loaded_threads_are_listed_page_after_page() {
     let fake = codex();
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: fake.server()
         }
         .emit(),
@@ -200,7 +199,7 @@ fn a_message_goes_out_as_its_datom_in_one_text_item() {
     let fake = codex();
     let message = codex_harness_nexus_tests::notice("The fix is landed.");
     assert_eq!(
-        TurnStart_Data {
+        TurnStart {
             server: fake.server(),
             session_id: session("abc"),
             message,
@@ -222,7 +221,7 @@ fn a_message_goes_out_as_its_datom_in_one_text_item() {
 fn an_interrupt_ends_the_turn_the_thread_runs() {
     let fake = codex();
     assert_eq!(
-        TurnInterrupt_Data {
+        TurnInterrupt {
             server: fake.server(),
             session_id: session("abc"),
         }
@@ -250,7 +249,7 @@ fn an_interrupt_of_a_thread_that_runs_no_turn_asks_nothing_more() {
         None,
     );
     assert_eq!(
-        TurnInterrupt_Data {
+        TurnInterrupt {
             server: fake.server(),
             session_id: session("abc"),
         }
@@ -264,7 +263,7 @@ fn an_interrupt_of_a_thread_that_runs_no_turn_asks_nothing_more() {
 fn the_rate_limits_are_read_as_a_quota() {
     let fake = codex();
     assert_eq!(
-        RateLimitsRead_Data {
+        RateLimitsRead {
             server: fake.server()
         }
         .emit(),
@@ -295,7 +294,7 @@ fn the_rate_limits_are_read_as_a_quota() {
 fn a_reset_is_consumed_under_a_key_of_its_own_each_time() {
     let fake = codex();
     let consume = || {
-        ResetConsume_Data {
+        ResetConsume {
             server: fake.server(),
         }
         .emit()
@@ -318,7 +317,7 @@ fn a_reset_that_was_none_to_spend_is_unredeemable() {
             None,
         );
         assert_eq!(
-            ResetConsume_Data {
+            ResetConsume {
                 server: fake.server()
             }
             .emit(),
@@ -333,7 +332,7 @@ fn a_refusal_is_the_emissions_own_outcome_with_codexs_code() {
     let fake = FakeServer::new(Box::new(|_, _| Err(-32600)), None);
     let server = fake.server();
     assert_eq!(
-        ThreadStart_Data {
+        ThreadStart {
             server: server.clone(),
             directory: Directory("/work".into()),
             model: model(),
@@ -343,7 +342,7 @@ fn a_refusal_is_the_emissions_own_outcome_with_codexs_code() {
         Ok(Starting_Data::Unstarted(-32600))
     );
     assert_eq!(
-        TurnStart_Data {
+        TurnStart {
             server: server.clone(),
             session_id: session("abc"),
             message: codex_harness_nexus_tests::notice("x"),
@@ -352,7 +351,7 @@ fn a_refusal_is_the_emissions_own_outcome_with_codexs_code() {
         Ok(Sending_Data::Unsent(-32600))
     );
     assert_eq!(
-        TurnInterrupt_Data {
+        TurnInterrupt {
             server: server.clone(),
             session_id: session("abc")
         }
@@ -360,14 +359,14 @@ fn a_refusal_is_the_emissions_own_outcome_with_codexs_code() {
         Ok(Interrupting_Data::Uninterrupted(-32600))
     );
     assert_eq!(
-        RateLimitsRead_Data {
+        RateLimitsRead {
             server: server.clone()
         }
         .emit(),
         Ok(Metering_Data::Unmetered(-32600))
     );
     assert_eq!(
-        LoadedList_Data { server }.emit(),
+        LoadedList { server }.emit(),
         Ok(Listing_Data::Unlisted(-32600))
     );
 }
@@ -386,7 +385,7 @@ fn a_server_that_cannot_be_reached_is_unadmitted() {
         milliseconds: TIME,
     };
     assert_eq!(
-        RateLimitsRead_Data { server }.emit(),
+        RateLimitsRead { server }.emit(),
         Err(Unobserved::Rejected(Rejection::Unadmitted))
     );
 }
@@ -395,7 +394,7 @@ fn a_server_that_cannot_be_reached_is_unadmitted() {
 fn an_answer_that_cannot_be_read_is_unanswered() {
     let fake = FakeServer::new(Box::new(|_, _| Ok(json!({ "nothing": "useful" }))), None);
     assert_eq!(
-        ThreadStart_Data {
+        ThreadStart {
             server: fake.server(),
             directory: Directory("/work".into()),
             model: model(),
@@ -415,7 +414,7 @@ fn one_connection_lasts_across_emissions_and_a_broken_one_is_opened_anew() {
         Some(2),
     );
     let list = || {
-        LoadedList_Data {
+        LoadedList {
             server: fake.server(),
         }
         .emit()
@@ -461,7 +460,7 @@ fn a_follow_reads_the_rollout_of_its_session_into_events() {
         &text,
     )
     .expect("rollout");
-    let follow = |offset| Follow_Data {
+    let follow = |offset| Follow {
         transcripts: Transcripts(directory.to_string_lossy().into_owned()),
         session_id: session("019b2f6e"),
         offset: Offset(offset),
@@ -505,7 +504,7 @@ fn a_follow_of_a_thread_whose_connection_broke_ends_unanswered() {
         }),
         Some(2),
     );
-    let started = ThreadStart_Data {
+    let started = ThreadStart {
         server: fake.server(),
         directory: Directory("/work".into()),
         model: model(),
@@ -518,7 +517,7 @@ fn a_follow_of_a_thread_whose_connection_broke_ends_unanswered() {
     );
     let (_sandbox, transcripts) = empty_transcripts("broken");
     // Its rollout never comes; the broken connection ends the wait.
-    let followed = Follow_Data {
+    let followed = Follow {
         transcripts,
         session_id: session("held-then-broken"),
         offset: Offset(0),
@@ -531,7 +530,7 @@ fn a_follow_of_a_thread_whose_connection_broke_ends_unanswered() {
 #[test]
 fn a_follow_whose_time_passes_with_no_growth_is_quiet() {
     let (_sandbox, transcripts) = empty_transcripts("quiet");
-    let followed = Follow_Data {
+    let followed = Follow {
         transcripts,
         session_id: session("never-written"),
         offset: Offset(0),
@@ -545,7 +544,7 @@ fn a_follow_whose_time_passes_with_no_growth_is_quiet() {
 fn every_request_of_the_servers_is_declined_at_once() {
     let fake = codex();
     assert_eq!(
-        RateLimitsRead_Data {
+        RateLimitsRead {
             server: fake.server()
         }
         .emit()
@@ -580,7 +579,7 @@ fn a_call_that_outlasts_the_servers_time_is_unanswered() {
     );
     let began = std::time::Instant::now();
     assert_eq!(
-        RateLimitsRead_Data {
+        RateLimitsRead {
             server: fake.server_within(Milliseconds(300)),
         }
         .emit(),
@@ -604,13 +603,13 @@ fn a_socket_that_hangs_holds_no_call_to_another_back() {
         socket: Socket(path.to_string_lossy().into_owned()),
         milliseconds: Milliseconds(2_000),
     };
-    let waiting = std::thread::spawn(move || RateLimitsRead_Data { server: hung }.emit());
+    let waiting = std::thread::spawn(move || RateLimitsRead { server: hung }.emit());
     std::thread::sleep(std::time::Duration::from_millis(200));
     // Meanwhile another socket is called and answered at once.
     let fake = codex();
     let began = std::time::Instant::now();
     assert!(matches!(
-        LoadedList_Data {
+        LoadedList {
             server: fake.server()
         }
         .emit(),
@@ -644,7 +643,7 @@ fn the_pages_of_one_list_share_the_emissions_one_time() {
     );
     let began = std::time::Instant::now();
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: fake.server_within(Milliseconds(700)),
         }
         .emit(),
@@ -672,7 +671,7 @@ fn a_connection_whose_call_outlasts_its_time_is_kept_with_its_threads() {
         None,
     );
     assert_eq!(
-        ThreadStart_Data {
+        ThreadStart {
             server: fake.server(),
             directory: Directory("/work".into()),
             model: model(),
@@ -682,7 +681,7 @@ fn a_connection_whose_call_outlasts_its_time_is_kept_with_its_threads() {
         Ok(Starting_Data::Started(session("held-past-a-late-answer")))
     );
     assert_eq!(
-        RateLimitsRead_Data {
+        RateLimitsRead {
             server: fake.server_within(Milliseconds(300)),
         }
         .emit(),
@@ -692,7 +691,7 @@ fn a_connection_whose_call_outlasts_its_time_is_kept_with_its_threads() {
     // is not told its connection broke, and its time passes quiet.
     let (_sandbox, transcripts) = empty_transcripts("kept-past-a-late-answer");
     assert_eq!(
-        Follow_Data {
+        Follow {
             transcripts,
             session_id: session("held-past-a-late-answer"),
             offset: Offset(0),
@@ -704,7 +703,7 @@ fn a_connection_whose_call_outlasts_its_time_is_kept_with_its_threads() {
     // The next emission is made on that same connection, and answered; the
     // late answer, its waiter forgotten, is dropped.
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: fake.server(),
         }
         .emit(),
@@ -718,7 +717,7 @@ fn a_server_time_of_zero_or_less_begins_no_call() {
     let fake = codex();
     for milliseconds in [0, -1] {
         assert_eq!(
-            RateLimitsRead_Data {
+            RateLimitsRead {
                 server: fake.server_within(Milliseconds(milliseconds)),
             }
             .emit(),
@@ -730,14 +729,14 @@ fn a_server_time_of_zero_or_less_begins_no_call() {
     // On a connection opened within a time, a call of no time is not made:
     // the socket was reached, so it is unanswered, not unadmitted.
     assert!(matches!(
-        LoadedList_Data {
+        LoadedList {
             server: fake.server(),
         }
         .emit(),
         Ok(Listing_Data::Loaded(_))
     ));
     assert_eq!(
-        RateLimitsRead_Data {
+        RateLimitsRead {
             server: fake.server_within(Milliseconds(0)),
         }
         .emit(),
@@ -756,7 +755,7 @@ fn a_reset_outcome_not_known_is_unanswered() {
         None,
     );
     assert_eq!(
-        ResetConsume_Data {
+        ResetConsume {
             server: fake.server()
         }
         .emit(),
@@ -773,7 +772,7 @@ fn an_answer_longer_than_a_signal_is_dropped_unread_and_unanswered() {
         None,
     );
     assert_eq!(
-        LoadedList_Data {
+        LoadedList {
             server: fake.server_within(Milliseconds(2_000)),
         }
         .emit(),
@@ -795,7 +794,7 @@ fn a_thread_codex_let_go_has_its_rollout_found_anew() {
         let found = first.join(format!("rollout-2026-12-18T01-00-00-{id}.jsonl"));
         std::fs::write(&found, format!("{BEGAN}\n")).expect("a rollout");
         let follow = || {
-            Follow_Data {
+            Follow {
                 transcripts: transcripts.clone(),
                 session_id: session(id),
                 offset: Offset(0),
@@ -810,7 +809,7 @@ fn a_thread_codex_let_go_has_its_rollout_found_anew() {
         // Codex lets the thread go: nothing of it is remembered.
         match id {
             "unloaded" => assert_eq!(
-                ThreadUnload_Data {
+                ThreadUnload {
                     server: fake.server(),
                     session_id: session(id),
                 }
@@ -818,7 +817,7 @@ fn a_thread_codex_let_go_has_its_rollout_found_anew() {
                 Ok(Stopping_Data::Stopped)
             ),
             _ => assert_eq!(
-                ThreadArchive_Data {
+                ThreadArchive {
                     server: fake.server(),
                     session_id: session(id),
                 }
@@ -855,7 +854,7 @@ fn a_thread_codex_unloaded_is_held_no_more_by_its_connection() {
         Some(3),
     );
     assert_eq!(
-        ThreadStart_Data {
+        ThreadStart {
             server: fake.server(),
             directory: Directory("/work".into()),
             model: model(),
@@ -865,7 +864,7 @@ fn a_thread_codex_unloaded_is_held_no_more_by_its_connection() {
         Ok(Starting_Data::Started(session("unloaded-then-broken")))
     );
     assert_eq!(
-        ThreadUnload_Data {
+        ThreadUnload {
             server: fake.server(),
             session_id: session("unloaded-then-broken"),
         }
@@ -877,7 +876,7 @@ fn a_thread_codex_unloaded_is_held_no_more_by_its_connection() {
     // not told so, and ends as its time passes.
     let (_sandbox, transcripts) = empty_transcripts("unloaded");
     assert_eq!(
-        Follow_Data {
+        Follow {
             transcripts,
             session_id: session("unloaded-then-broken"),
             offset: Offset(0),
@@ -900,7 +899,7 @@ fn a_thread_codex_archived_is_held_no_more_by_its_connection() {
         Some(3),
     );
     assert_eq!(
-        ThreadStart_Data {
+        ThreadStart {
             server: fake.server(),
             directory: Directory("/work".into()),
             model: model(),
@@ -910,7 +909,7 @@ fn a_thread_codex_archived_is_held_no_more_by_its_connection() {
         Ok(Starting_Data::Started(session("archived-then-broken")))
     );
     assert_eq!(
-        ThreadArchive_Data {
+        ThreadArchive {
             server: fake.server(),
             session_id: session("archived-then-broken"),
         }
@@ -922,7 +921,7 @@ fn a_thread_codex_archived_is_held_no_more_by_its_connection() {
     // not told so, and ends as its time passes.
     let (_sandbox, transcripts) = empty_transcripts("archived");
     assert_eq!(
-        Follow_Data {
+        Follow {
             transcripts,
             session_id: session("archived-then-broken"),
             offset: Offset(0),

@@ -1,7 +1,7 @@
 # Codex Harness Nexus tests
 
 The tests of the [Codex Harness Nexus](https://github.com/LiGoldragon/codex-harness-nexus)
-1.2.8, apart from its code. They run through the public surface of its crates
+1.3.0, apart from its code. They run through the public surface of its crates
 (`codex-harness-contract`, `codex-harness-nexus-wire`, `codex-harness-nexus`,
 `codex-harness-nexus-translator`), taken by git at the one rev the workspace
 pins, and through the Codex Harness package built from that same rev. Each
@@ -9,15 +9,19 @@ scenario that touches the filesystem holds a `Sandbox` (`src/lib.rs`): a
 directory of its own under the temporary directory, removed when the
 scenario ends.
 
-This branch, `notion-harness`, holds the tests of the 1.2 line alone. The
+This branch, `notion-harness`, holds the tests of the 1.2 and 1.3 lines alone. The
 scenarios of the old line (its hooks, its store and its pair) stay on `main`.
 
 The pin is written in the workspace dependencies of `Cargo.toml`. The four
-codex-harness-nexus crates are taken by git at `d4c29f6`, the commit of Codex
-1.2.8 on that repository's `notion-harness` branch. The shared libraries (the
-Capsule's contract at capsule-nexus `e536d5d`, the Loom and the message
-contract at message-nexus `78a777c`, the harness library at `1baa0d9`, signal, nexus, translator,
-datom-codec) are pinned at the revs the codex-harness-nexus repository holds.
+codex-harness-nexus crates are named at `04885fe`, the commit of Codex 1.3.0, pushed to its
+`notion-harness` branch. The shared libraries are
+the revs of the repin 82n3: signal `1ba7c85` (18.0.0), nexus `b066d9d`
+(nexus 0.18.0, nexus-serving 0.13.0), the translator sub-crates together at
+`ff0629a` (translator-contract 0.7.0, translator-serving 0.15.2) with the
+translator root at `6c878ba`, the Capsule's contract at capsule-nexus
+`f779ba5` (1.3.1), `message` (0.2.0) and `loom` (1.3.0) at signal-message-nexus
+`865d0e4`, the harness library at `66a018e` (1.1.0), and datom-codec
+`f95ddde`.
 
 A new codex-harness-nexus commit is tested by changing that rev, then
 `cargo update -p codex-harness-contract` (the lock) and `nix run
@@ -25,8 +29,11 @@ github:LiGoldragon/build-base#crate2nix -- generate` (`Cargo.nix`).
 
 ## What runs
 
-- `tests/contract.rs`: the greeting of each socket, what the public
-  contract's digest covers, and the refusal of a peer on another contract.
+- `tests/contract.rs`: the greeting of each socket (`<Input as Greeting>::GREETING`:
+  public `310933609081210913`, meta `-7711053364229943004`), a greeting as its
+  `Input`'s digest composed with its `Output`'s, what the public `Input`'s
+  digest covers (message 0.2.0 among it), the Matrix's own digest, and the
+  refusal of a peer on another contract.
 - `tests/wire.rs`: the socket names and the Matrix file's name.
 - `tests/matrix_file.rs`: the Matrix written and read, what changes beyond
   the rows (what cannot be read again), a file of an earlier format refused, the first Matrix created
@@ -77,7 +84,9 @@ github:LiGoldragon/build-base#crate2nix -- generate` (`Cargo.nix`).
 - `tests/process.rs` (feature `text`): the package's pair run as a process
   over a fake app-server: the Nexus not starting on a Matrix whose Follow
   time or Server time is zero or less, and no input answered before it has asked each socket
-  what it holds. `src/lib.rs` holds the fake app-server (`FakeServer`) it
+  what it holds, and a dropped pair leaving no Nexus or translator process
+  behind (the pair's group read from `/proc`, ended with `killpg`; a failure
+  to end it is told on standard error). `src/lib.rs` holds the fake app-server (`FakeServer`) it
   shares with `tests/emitting.rs`.
 - `proof/live-codex.sh`: the live proof, run by hand on a Codex app-server of
   its own, its bin directory the package's.
