@@ -1,6 +1,6 @@
 [package]
 name = "codex-harness-nexus-tests"
-version = "0.2.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -8,19 +8,19 @@ repository = "https://github.com/LiGoldragon/codex-harness-nexus-tests"
 publish = false
 
 [dependencies]
-harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "0354a2e4de18d9833d9daceec87fdf72e43cd46b", default-features = false }
-flow = { package = "flow-ethos", git = "https://github.com/LiGoldragon/flow", rev = "58d9a7aef57b064bfa62de4a36730e0ea57de3dd", default-features = false }
-codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "e3c0433c6fcfb67a5c316f466b658a2d339d6e50" }
-codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "e3c0433c6fcfb67a5c316f466b658a2d339d6e50", features = ["text"] }
-signal = { git = "https://github.com/LiGoldragon/signal", rev = "5864ab82392be20e01708a01c92c2e3638c49461", default-features = false }
-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/signal-codex-harness-nexus", rev = "4c88912cf2cad0733518092cbad7d5b1feb461a5", default-features = false, features = ["datom"] }
-meta-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/meta-signal-codex-harness-nexus", rev = "cc47835c14643863849bc9df27e9074cdbd6bede", default-features = false, features = ["datom"] }
-nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "aaf194984f5132a55a599288bc042687cd6b708d", default-features = false }
-nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "aaf194984f5132a55a599288bc042687cd6b708d", default-features = false }
-nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "aaf194984f5132a55a599288bc042687cd6b708d", default-features = false }
-shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "834a40c484ebb35977ccfcac282afa8b8013a536", default-features = false, features = ["text", "unix"] }
-translator-client = { git = "https://github.com/LiGoldragon/translator", rev = "86999b77d274d47d26775b1cc7ebfcffa5a3ac73", default-features = false, features = ["datom"] }
-translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "86999b77d274d47d26775b1cc7ebfcffa5a3ac73", default-features = false, features = ["text"] }
+harness = { package = "harness-nexus-library", git = "https://github.com/LiGoldragon/harness-nexus-library", rev = "6a0c3708255a2f8c4e266d8950e95ccfcf6f7b10", default-features = false }
+flow = { package = "signal-flow", git = "https://github.com/LiGoldragon/flow", rev = "cc29e6e589af894f566698e80c062272e72f951c", default-features = false }
+codex-harness-nexus = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "f45cc22f0790f2c06b66d0edbd1079cbab23d057" }
+codex-harness-translator = { git = "https://github.com/LiGoldragon/codex-harness-nexus", rev = "f45cc22f0790f2c06b66d0edbd1079cbab23d057", features = ["text"] }
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "96e32521f36ea84992d21f12369a21605502f339", default-features = false }
+signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/signal-codex-harness-nexus", rev = "7b8f14916f694572dc6adf2f82eb22667fccb43c", default-features = false, features = ["datom"] }
+meta-signal-codex-harness-nexus = { git = "https://github.com/LiGoldragon/meta-signal-codex-harness-nexus", rev = "86e7698fdc5da3b7aad0e128be72c297ad224439", default-features = false, features = ["datom"] }
+nexus = { git = "https://github.com/LiGoldragon/nexus", rev = "ee666a19cf9897391101625e2974cb51cc4938f5", default-features = false }
+nexus-querying = { git = "https://github.com/LiGoldragon/nexus", rev = "ee666a19cf9897391101625e2974cb51cc4938f5", default-features = false }
+nexus-exchange = { git = "https://github.com/LiGoldragon/nexus", rev = "ee666a19cf9897391101625e2974cb51cc4938f5", default-features = false }
+shared-translator = { package = "translator", git = "https://github.com/LiGoldragon/translator", rev = "a14353a7a592263e852d9ad4f0af588da82e9b62", default-features = false, features = ["text", "unix"] }
+translator-client = { git = "https://github.com/LiGoldragon/translator", rev = "b12f2e732ad79e92bcd8b08c7f794869d2b6557d", default-features = false, features = ["datom"] }
+translator-serving = { git = "https://github.com/LiGoldragon/translator", rev = "b12f2e732ad79e92bcd8b08c7f794869d2b6557d", default-features = false, features = ["text"] }
 memory-engine = { git = "https://github.com/LiGoldragon/memory-engine", rev = "3261088" }
 notify = "8.2.0"
 nix = { version = "0.30", features = ["signal"] }

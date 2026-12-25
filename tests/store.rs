@@ -18,10 +18,10 @@ use harness::{
 };
 use memory_engine::{Engine, EngineOpen, QueryPlan, SchemaVersion};
 use meta_signal_codex_harness_nexus::{
-    Capacity, Configuration, FlowsRoot, HookConfiguration, Hooks, IdentityProducer, Installations,
+    Configuration, FlowsRoot, HookConfiguration, Hooks, IdentityProducer, Installations,
     SessionsDirectories, ThreadDatabases,
 };
-use signal_codex_harness_nexus::{ByteOffset, Diagnostic, ParseFailure};
+use signal_codex_harness_nexus::{ByteOffset, Diagnostic, ParseFailure, SubscriberCapacity};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -37,7 +37,7 @@ fn written_sessions() -> Vec<SessionRecord> {
         session_id: SessionId("session-watched-0001".into()),
         observed: Observed {
             flow_id: watched_flow.clone(),
-            state: State::Flowing(Flow::Working),
+            state: State::Flow(Flow::Working),
             tokens: Tokens(12345),
             background_work_vector: vec![BackgroundWork {
                 work_id: WorkId("work-shell-0001".into()),
@@ -45,7 +45,7 @@ fn written_sessions() -> Vec<SessionRecord> {
                 description: Description("cargo build --release".into()),
             }],
         },
-        rollout: Rollout::Watched(Watch {
+        rollout: Rollout::Watch(Watch {
             flow_id: watched_flow,
             file_path: FilePath(
                 "/home/fixture/.codex/sessions/2026/12/10/rollout-watched-0001.jsonl".into(),
@@ -57,7 +57,7 @@ fn written_sessions() -> Vec<SessionRecord> {
         session_id: SessionId("session-pending-0002".into()),
         observed: Observed {
             flow_id: FlowId("b4d5e6".into()),
-            state: State::Flowing(Flow::Rested),
+            state: State::Flow(Flow::Rested),
             tokens: Tokens(678),
             background_work_vector: vec![],
         },
@@ -101,7 +101,7 @@ fn written_configuration() -> Configuration {
         thread_databases_option: Some(ThreadDatabases(vec![FilePath(
             "/home/fixture/.codex/state_5.sqlite".into(),
         )])),
-        capacity_option: Some(Capacity(64)),
+        subscriber_capacity_option: Some(SubscriberCapacity(64)),
     }
 }
 

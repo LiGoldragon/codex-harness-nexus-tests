@@ -14,24 +14,24 @@ fn event_transitions_follow_the_ruled_state_machine() {
     };
     let transitions = [
         (Event::Started, State::Dry),
-        (Event::PromptSubmitted, State::Flowing(Flow::Working)),
-        (Event::PermissionAsked, State::Flowing(Flow::Blocked)),
-        (Event::ToolUsed, State::Flowing(Flow::Working)),
-        (Event::TurnEnded, State::Flowing(Flow::Rested)),
-        (Event::PromptSubmitted, State::Flowing(Flow::Working)),
-        (Event::Interrupted, State::Flowing(Flow::Rested)),
-        (Event::PromptSubmitted, State::Flowing(Flow::Working)),
+        (Event::PromptSubmitted, State::Flow(Flow::Working)),
+        (Event::PermissionAsked, State::Flow(Flow::Blocked)),
+        (Event::ToolUsed, State::Flow(Flow::Working)),
+        (Event::TurnEnded, State::Flow(Flow::Rested)),
+        (Event::PromptSubmitted, State::Flow(Flow::Working)),
+        (Event::Interrupted, State::Flow(Flow::Rested)),
+        (Event::PromptSubmitted, State::Flow(Flow::Working)),
         (
-            Event::Failed(Failure("synthetic failure".into())),
-            State::Flowing(Flow::Rested),
+            Event::Failure(Failure("synthetic failure".into())),
+            State::Flow(Flow::Rested),
         ),
-        (Event::Ended(EndReason::Exited), State::Ended),
+        (Event::EndReason(EndReason::Exited), State::Ended),
     ];
     for (event, state) in transitions {
         observed.after(event);
         assert_eq!(observed.state, state);
     }
-    observed.after(Event::ContextSize(Tokens(183950)));
+    observed.after(Event::Tokens(Tokens(183950)));
     assert_eq!(observed.tokens, Tokens(183950));
     assert_eq!(observed.state, State::Ended);
 }
@@ -50,19 +50,19 @@ fn a_turn_waits_for_its_last_background_work() {
     };
     let mut observed = Observed {
         flow_id: FlowId("a64934".into()),
-        state: State::Flowing(Flow::Working),
+        state: State::Flow(Flow::Working),
         tokens: Tokens(0),
         background_work_vector: vec![],
     };
     observed.after(Event::InFlight(vec![first_work.clone()]));
     observed.after(Event::WorkStarted(second_work.clone()));
     observed.after(Event::TurnEnded);
-    assert_eq!(observed.state, State::Flowing(Flow::Waiting));
+    assert_eq!(observed.state, State::Flow(Flow::Waiting));
     observed.after(Event::WorkEnded(WorkId("unknown".into())));
     assert_eq!(observed.background_work_vector.len(), 2);
     observed.after(Event::WorkEnded(first_work.work_id));
-    assert_eq!(observed.state, State::Flowing(Flow::Waiting));
+    assert_eq!(observed.state, State::Flow(Flow::Waiting));
     observed.after(Event::WorkEnded(second_work.work_id));
-    assert_eq!(observed.state, State::Flowing(Flow::Rested));
+    assert_eq!(observed.state, State::Flow(Flow::Rested));
     assert!(observed.background_work_vector.is_empty());
 }

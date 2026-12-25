@@ -7,7 +7,7 @@
             flow_id: FlowId(
                 "b4d5e6",
             ),
-            state: Flowing(
+            state: Flow(
                 Rested,
             ),
             tokens: Tokens(
@@ -45,7 +45,7 @@
             flow_id: FlowId(
                 "a1b2c3",
             ),
-            state: Flowing(
+            state: Flow(
                 Working,
             ),
             tokens: Tokens(
@@ -63,7 +63,7 @@
                 },
             ],
         },
-        rollout: Watched(
+        rollout: Watch(
             Watch {
                 flow_id: FlowId(
                     "a1b2c3",
@@ -108,8 +108,8 @@ Configuration {
             ],
         ),
     ),
-    capacity_option: Some(
-        Capacity(
+    subscriber_capacity_option: Some(
+        SubscriberCapacity(
             64,
         ),
     ),

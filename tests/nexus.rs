@@ -12,8 +12,8 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use codex_harness_nexus::emission::{
-    ClaimIdentity_Data, Emittable as _, FindRollout_Data, HomeInstalls, IdentityClaim_Data,
-    Install_Data, RolloutFinding_Data, RolloutIdentity_Data, RolloutReading_Data,
+    ClaimIdentity_Data, Emission, FindRollout_Data, HomeInstalls, IdentityClaim_Data, Install_Data,
+    Outcome, RolloutFinding_Data, RolloutIdentity_Data, RolloutReading_Data,
 };
 use codex_harness_nexus::{
     Carried, Channelled, Followed, HarnessNexus, Locking, Opening, Operation, Performing,
@@ -24,15 +24,16 @@ use flow::FlowId;
 use futures_util::StreamExt;
 use harness::{Event, FilePath, Flow, Observed, Response, SessionId, State};
 use meta_signal_codex_harness_nexus::{
-    Capacity, ConfigurationRefusal, FlowsRoot, IdentityProducer, SessionsDirectories, Set,
-    ThreadDatabases,
+    ConfigurationRefusal, FlowsRoot, IdentityProducer, SessionsDirectories, Set, ThreadDatabases,
 };
 use nexus::Unobserved;
 use signal::Frame;
 use signal_codex_harness_nexus::{
     ByteOffset, Changed, Hook, IdentityFailure, Output, ParseFailure, ReportFailure,
-    SessionStart_Data, Transition_Data,
+    SessionStart_Data, SubscriberCapacity, Transition_Data,
 };
+
+use translator_serving::EmissionAnswering as _;
 
 const SESSION_META: &str =
     "{\"type\":\"session_meta\",\"payload\":{\"id\":\"01a1e4cb-c2d2-7d91-86ea-0b4c85ce34be\"}}\n";
@@ -104,25 +105,40 @@ struct InProcessTranslator(CodexHarnessTranslator);
 
 impl Carried<InProcessTranslator> for FindRollout_Data {
     fn carried(&self, translator: &InProcessTranslator) -> Result<RolloutFinding_Data, Unobserved> {
-        Ok(self.emit(&translator.0))
+        match translator.0.emitted(Emission::FindRollout(self.clone()))? {
+            Outcome::RolloutFinding(value) => Ok(value),
+            other => panic!("unexpected typed emission outcome: {other:?}"),
+        }
     }
 }
 
 impl Carried<InProcessTranslator> for ClaimIdentity_Data {
     fn carried(&self, translator: &InProcessTranslator) -> Result<IdentityClaim_Data, Unobserved> {
-        Ok(self.emit(&translator.0))
+        match translator
+            .0
+            .emitted(Emission::ClaimIdentity(self.clone()))?
+        {
+            Outcome::IdentityClaim(value) => Ok(value),
+            other => panic!("unexpected typed emission outcome: {other:?}"),
+        }
     }
 }
 
 impl Carried<InProcessTranslator> for Install_Data {
     fn carried(&self, translator: &InProcessTranslator) -> Result<HomeInstalls, Unobserved> {
-        Ok(self.emit(&translator.0))
+        match translator.0.emitted(Emission::Install(self.clone()))? {
+            Outcome::Installing(value) => Ok(value),
+            other => panic!("unexpected typed emission outcome: {other:?}"),
+        }
     }
 }
 
 impl Carried<InProcessTranslator> for Watch {
     fn carried(&self, translator: &InProcessTranslator) -> Result<RolloutReading_Data, Unobserved> {
-        Ok(self.emit(&translator.0))
+        match translator.0.emitted(Emission::ReadRollout(self.clone()))? {
+            Outcome::RolloutReading(value) => Ok(value),
+            other => panic!("unexpected typed emission outcome: {other:?}"),
+        }
     }
 }
 
@@ -131,7 +147,13 @@ impl Carried<InProcessTranslator> for FilePath {
         &self,
         translator: &InProcessTranslator,
     ) -> Result<RolloutIdentity_Data, Unobserved> {
-        Ok(self.emit(&translator.0))
+        match translator
+            .0
+            .emitted(Emission::IdentifyRollout(self.clone()))?
+        {
+            Outcome::RolloutIdentity(value) => Ok(value),
+            other => panic!("unexpected typed emission outcome: {other:?}"),
+        }
     }
 }
 
@@ -188,7 +210,7 @@ impl Fixtured for Fixture {
                 self.path("sessions"),
             ))])),
             Set::ThreadDatabases(ThreadDatabases(vec![])),
-            Set::SubscriberCapacity(Capacity(16)),
+            Set::SubscriberCapacity(SubscriberCapacity(16)),
         ] {
             assert_eq!(self.nexus.configure(&set), Ok(set.clone()));
         }
@@ -213,7 +235,7 @@ impl Fixtured for Fixture {
     }
 
     fn read(&self, path: &Path) -> Vec<Changed> {
-        let Rollout::Watched(watch) = self.record().rollout else {
+        let Rollout::Watch(watch) = self.record().rollout else {
             panic!("the rollout at {} is not watched", path.display());
         };
         self.performed(Operation::Reading(watch))
@@ -286,9 +308,9 @@ fn a_configuration_value_is_checked_before_it_is_kept() {
     assert_eq!(
         fixture
             .nexus
-            .configure(&Set::SubscriberCapacity(Capacity(0))),
+            .configure(&Set::SubscriberCapacity(SubscriberCapacity(0))),
         Err(MetaOutput::ConfigureRefused(
-            ConfigurationRefusal::InvalidCapacity(Capacity(0))
+            ConfigurationRefusal::InvalidCapacity(SubscriberCapacity(0))
         ))
     );
     assert_eq!(
@@ -380,8 +402,9 @@ fn a_refusing_identity_producer_leaves_the_session_unidentified() {
     let fixture = Fixture::fixture("#!/bin/sh\necho no >&2\nexit 2\n");
     fixture.configure();
     let refused = fixture.started(None);
-    let Err(Output::ReportRefused(ReportFailure::Unidentified(IdentityFailure::Refused(refused)))) =
-        refused
+    let Err(Output::ReportRefused(ReportFailure::IdentityFailure(IdentityFailure::Refused(
+        refused,
+    )))) = refused
     else {
         panic!("the claim is refused: {refused:?}");
     };
@@ -416,22 +439,22 @@ fn a_named_rollout_attaches_and_its_rows_tell_the_turn() {
     let Changed::Transition(context) = &changes[1] else {
         panic!("the second change is a transition: {changes:?}");
     };
-    let Event::ContextSize(tokens) = context.event else {
+    let Event::Tokens(tokens) = context.event else {
         panic!("the token count tells the context size: {changes:?}");
     };
     assert_eq!(
         changes,
         vec![
-            transition(Event::PromptSubmitted, State::Flowing(Flow::Working)),
-            transition(Event::ContextSize(tokens), State::Flowing(Flow::Working)),
+            transition(Event::PromptSubmitted, State::Flow(Flow::Working)),
+            transition(Event::Tokens(tokens), State::Flow(Flow::Working)),
         ]
     );
 
     fixture.append(&rollout, TASK_COMPLETE);
-    let Event::Responded(response) = (match &fixture.read(&rollout)[..] {
+    let Event::Response(response) = (match &fixture.read(&rollout)[..] {
         [Changed::Transition(responded), Changed::Transition(ended)] => {
             assert_eq!(ended.event, Event::TurnEnded);
-            assert_eq!(ended.state, State::Flowing(Flow::Rested));
+            assert_eq!(ended.state, State::Flow(Flow::Rested));
             responded.event.clone()
         }
         changes => panic!("a completed task responds, then ends its turn: {changes:?}"),
@@ -445,12 +468,12 @@ fn a_named_rollout_attaches_and_its_rows_tell_the_turn() {
         record.observed,
         Observed {
             flow_id: FlowId(FLOW.into()),
-            state: State::Flowing(Flow::Rested),
+            state: State::Flow(Flow::Rested),
             tokens,
             background_work_vector: vec![],
         }
     );
-    let Rollout::Watched(watch) = record.rollout else {
+    let Rollout::Watch(watch) = record.rollout else {
         panic!("the rollout is watched");
     };
     let length = fs::metadata(&rollout).unwrap().len() as i64;
@@ -473,7 +496,7 @@ fn a_row_not_yet_ended_waits_and_a_second_turn_end_is_dropped() {
     fixture.append(&rollout, tail);
     assert_eq!(
         fixture.read(&rollout),
-        vec![transition(Event::TurnEnded, State::Flowing(Flow::Rested))]
+        vec![transition(Event::TurnEnded, State::Flow(Flow::Rested))]
     );
     fixture.append(&rollout, TASK_COMPLETE_NULL);
     assert_eq!(fixture.read(&rollout), vec![]);
@@ -483,8 +506,8 @@ fn a_row_not_yet_ended_waits_and_a_second_turn_end_is_dropped() {
     assert_eq!(
         fixture.read(&rollout),
         vec![
-            transition(Event::PromptSubmitted, State::Flowing(Flow::Working)),
-            transition(Event::Interrupted, State::Flowing(Flow::Rested)),
+            transition(Event::PromptSubmitted, State::Flow(Flow::Working)),
+            transition(Event::Interrupted, State::Flow(Flow::Rested)),
         ]
     );
 }
@@ -512,7 +535,7 @@ fn a_malformed_row_is_recorded_and_read_past() {
     ));
     assert_eq!(
         started,
-        &transition(Event::PromptSubmitted, State::Flowing(Flow::Working))
+        &transition(Event::PromptSubmitted, State::Flow(Flow::Working))
     );
     assert_eq!(fixture.read(&rollout), vec![]);
 }
@@ -543,7 +566,7 @@ fn an_unnamed_rollout_is_found_by_its_first_row() {
         ))),
         vec![transition(
             Event::PromptSubmitted,
-            State::Flowing(Flow::Working)
+            State::Flow(Flow::Working)
         )]
     );
 }
@@ -562,8 +585,13 @@ fn the_memory_outlives_the_process() {
     let fixture = fixture.reopened();
     assert_eq!(fixture.record(), before);
     assert_eq!(
-        fixture.nexus.store.configuration().unwrap().capacity_option,
-        Some(Capacity(16))
+        fixture
+            .nexus
+            .store
+            .configuration()
+            .unwrap()
+            .subscriber_capacity_option,
+        Some(SubscriberCapacity(16))
     );
 }
 
@@ -594,7 +622,7 @@ fn a_subscriber_opens_on_the_state_and_follows_each_change() {
         runtime.block_on(stream.next()),
         Some(Frame::Changed(transition(
             Event::PromptSubmitted,
-            State::Flowing(Flow::Working)
+            State::Flow(Flow::Working)
         )))
     );
 }
@@ -618,11 +646,11 @@ fn the_kernel_names_a_rollout_written_in_a_nested_sessions_directory() {
     for operation in operations {
         fixture.performed(operation);
     }
-    assert!(matches!(fixture.record().rollout, Rollout::Watched(_)));
+    assert!(matches!(fixture.record().rollout, Rollout::Watch(_)));
     assert_eq!(
         fixture.nexus.woken(vec![path]).unwrap(),
         match fixture.record().rollout {
-            Rollout::Watched(watch) => vec![Operation::Reading(watch)],
+            Rollout::Watch(watch) => vec![Operation::Reading(watch)],
             rollout => panic!("watched: {rollout:?}"),
         }
     );

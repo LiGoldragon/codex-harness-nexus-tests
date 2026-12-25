@@ -197,7 +197,7 @@ impl Scratching for Scratch {
                 self.text("sessions"),
             )])),
             meta::Set::ThreadDatabases(meta::ThreadDatabases(vec![])),
-            meta::Set::SubscriberCapacity(meta::Capacity(16)),
+            meta::Set::SubscriberCapacity(signal_codex_harness_nexus::SubscriberCapacity(16)),
         ]
     }
 
@@ -627,7 +627,7 @@ fn the_public_socket_opens_only_once_the_configuration_is_ready() {
                 pair.scratch.text("sessions")
             )])),
             thread_databases_option: Some(meta::ThreadDatabases(vec![])),
-            capacity_option: Some(meta::Capacity(16)),
+            subscriber_capacity_option: Some(signal_codex_harness_nexus::SubscriberCapacity(16)),
         }
     );
     pair.end(Member::Nexus);
@@ -755,12 +755,16 @@ fn an_invalid_setting_is_refused_typed_and_never_kept() {
     let relative = FilePath("relative/sessions".into());
     for (set, refusal) in [
         (
-            meta::Set::SubscriberCapacity(meta::Capacity(0)),
-            meta::ConfigurationRefusal::InvalidCapacity(meta::Capacity(0)),
+            meta::Set::SubscriberCapacity(signal_codex_harness_nexus::SubscriberCapacity(0)),
+            meta::ConfigurationRefusal::InvalidCapacity(
+                signal_codex_harness_nexus::SubscriberCapacity(0),
+            ),
         ),
         (
-            meta::Set::SubscriberCapacity(meta::Capacity(-1)),
-            meta::ConfigurationRefusal::InvalidCapacity(meta::Capacity(-1)),
+            meta::Set::SubscriberCapacity(signal_codex_harness_nexus::SubscriberCapacity(-1)),
+            meta::ConfigurationRefusal::InvalidCapacity(
+                signal_codex_harness_nexus::SubscriberCapacity(-1),
+            ),
         ),
         (
             meta::Set::FlowsRoot(meta::FlowsRoot("relative/flows".into())),
@@ -794,7 +798,8 @@ fn an_invalid_setting_is_refused_typed_and_never_kept() {
         meta::Output::ConfigureRefused(meta::ConfigurationRefusal::CapacityUnset),
         "no refused capacity is kept, and a subscription needs one"
     );
-    let capacity = meta::Set::SubscriberCapacity(meta::Capacity(16));
+    let capacity =
+        meta::Set::SubscriberCapacity(signal_codex_harness_nexus::SubscriberCapacity(16));
     assert_eq!(
         pair.meta(meta::Input::Configure(capacity.clone())),
         meta::Output::Configured(capacity)
@@ -808,7 +813,7 @@ fn an_invalid_setting_is_refused_typed_and_never_kept() {
             identity_producer_option: None,
             sessions_directories_option: None,
             thread_databases_option: None,
-            capacity_option: Some(meta::Capacity(16)),
+            subscriber_capacity_option: Some(signal_codex_harness_nexus::SubscriberCapacity(16)),
         },
         "no refused value is kept"
     );
@@ -857,7 +862,7 @@ fn a_rollout_in_a_sessions_directory_is_discovered_folded_and_shown() {
         Output::Subscribed(Frame::Opened(Observations(vec![dry()])))
     );
     // A capacity set while a subscriber follows resizes its publisher.
-    let resized = meta::Set::SubscriberCapacity(meta::Capacity(8));
+    let resized = meta::Set::SubscriberCapacity(signal_codex_harness_nexus::SubscriberCapacity(8));
     assert_eq!(
         pair.meta(meta::Input::Configure(resized.clone())),
         meta::Output::Configured(resized)
@@ -868,10 +873,10 @@ fn a_rollout_in_a_sessions_directory_is_discovered_folded_and_shown() {
     );
     let transitions = subscription.turn();
     let [
-        (Event::PromptSubmitted, State::Flowing(Flow::Working)),
-        (Event::ContextSize(tokens), State::Flowing(Flow::Working)),
-        (Event::Responded(_), _),
-        (Event::TurnEnded, State::Flowing(Flow::Rested)),
+        (Event::PromptSubmitted, State::Flow(Flow::Working)),
+        (Event::Tokens(tokens), State::Flow(Flow::Working)),
+        (Event::Response(_), _),
+        (Event::TurnEnded, State::Flow(Flow::Rested)),
     ] = &transitions[..]
     else {
         panic!("the rows tell the turn: {transitions:?}");
@@ -881,7 +886,7 @@ fn a_rollout_in_a_sessions_directory_is_discovered_folded_and_shown() {
         shown.next(),
         Output::Subscribed(Frame::Opened(Observations(vec![Observed {
             flow_id: FlowId(FLOW.into()),
-            state: State::Flowing(Flow::Rested),
+            state: State::Flow(Flow::Rested),
             tokens: *tokens,
             background_work_vector: vec![],
         }]))),
@@ -934,7 +939,7 @@ fn a_session_start_naming_no_rollout_follows_the_rollout_its_thread_database_nam
     let transitions = subscription.turn();
     assert_eq!(
         transitions.first(),
-        Some(&(Event::PromptSubmitted, State::Flowing(Flow::Working))),
+        Some(&(Event::PromptSubmitted, State::Flow(Flow::Working))),
         "the rollout the database names is read from its start: {transitions:?}"
     );
     drop(subscription);
@@ -990,7 +995,7 @@ fn an_absent_sessions_directory_is_configured_awaited_and_found_once_it_is_made(
     let transitions = subscription.turn();
     assert_eq!(
         transitions.first(),
-        Some(&(Event::PromptSubmitted, State::Flowing(Flow::Working))),
+        Some(&(Event::PromptSubmitted, State::Flow(Flow::Working))),
         "the rollout inside is read from its start: {transitions:?}"
     );
     assert_eq!(
@@ -1080,7 +1085,7 @@ fn a_sessions_directory_removed_and_made_anew_is_watched_again() {
     let transitions = subscription.turn();
     assert_eq!(
         transitions.first(),
-        Some(&(Event::PromptSubmitted, State::Flowing(Flow::Working))),
+        Some(&(Event::PromptSubmitted, State::Flow(Flow::Working))),
         "the rollout in the directory made anew is read: {transitions:?}"
     );
     assert_eq!(
@@ -1473,18 +1478,13 @@ fn foreign_hooks_json() -> String {
 /// The meta settings of a hook install, set in this order; the last of them
 /// makes the Nexus install.
 fn hook_settings(
-    hooks: &[&str],
+    hooks: &[meta::HookName],
     client: &str,
     executable: &str,
     homes: &[&CodexHome],
 ) -> Vec<meta::Set> {
     vec![
-        meta::Set::Hooks(meta::Hooks(
-            hooks
-                .iter()
-                .map(|name| meta::HookName((*name).into()))
-                .collect(),
-        )),
+        meta::Set::Hooks(meta::Hooks(hooks.to_vec())),
         meta::Set::HookClient(meta::HookClient(client.into())),
         meta::Set::CodexExecutable(meta::CodexExecutable(executable.into())),
         meta::Set::CodexHomes(meta::CodexHomes(
@@ -1554,7 +1554,7 @@ impl Installing for Installed {
             .to_string_lossy()
             .into_owned();
         for set in hook_settings(
-            &["SessionStart", "PostToolUse"],
+            &[meta::HookName::SessionStart, meta::HookName::PostToolUse],
             &client,
             &codex_executable(),
             &[&home],
@@ -1616,7 +1616,7 @@ fn hooks_are_installed_beside_a_foreign_hook_and_both_are_trusted() {
         .to_string_lossy()
         .into_owned();
     let settings = hook_settings(
-        &["SessionStart", "PostToolUse"],
+        &[meta::HookName::SessionStart, meta::HookName::PostToolUse],
         &client,
         &codex_executable(),
         &[&home],
@@ -1662,8 +1662,8 @@ fn hooks_are_installed_beside_a_foreign_hook_and_both_are_trusted() {
         readout.hook_configuration,
         meta::HookConfiguration {
             hooks: meta::Hooks(vec![
-                meta::HookName("SessionStart".into()),
-                meta::HookName("PostToolUse".into()),
+                meta::HookName::SessionStart,
+                meta::HookName::PostToolUse,
             ]),
             hook_client_option: Some(meta::HookClient(client.clone())),
             codex_homes_option: Some(meta::CodexHomes(vec![home.file_path()])),
@@ -1685,7 +1685,7 @@ fn removing_a_hook_takes_ours_out_and_leaves_the_foreign_hook_and_the_others_tru
         home.trusted_hash(&removed).is_some(),
         "our SessionStart is trusted before it is removed"
     );
-    pair.set(meta::Set::RemoveHook(meta::HookName("SessionStart".into())));
+    pair.set(meta::Set::RemoveHook(meta::HookName::SessionStart));
     assert_eq!(
         pair.installations(),
         installation_of(&home, meta::Installation::Installed)
@@ -1745,7 +1745,7 @@ fn a_codex_executable_that_is_not_there_leaves_the_merge_untrusted() {
         .into_owned();
     let missing = pair.scratch.text("no-codex/bin/codex");
     for set in hook_settings(
-        &["SessionStart", "PostToolUse"],
+        &[meta::HookName::SessionStart, meta::HookName::PostToolUse],
         &client,
         &missing,
         &[&home],
@@ -1803,7 +1803,7 @@ fn a_hooks_json_that_is_not_json_is_left_unmerged_and_unchanged() {
         .to_string_lossy()
         .into_owned();
     for set in hook_settings(
-        &["SessionStart", "PostToolUse"],
+        &[meta::HookName::SessionStart, meta::HookName::PostToolUse],
         &client,
         &codex_executable(),
         &[&home],
@@ -1857,7 +1857,12 @@ fn ours_placed_before_a_trusted_foreign_handler_is_left_in_place_when_it_is_remo
         (FOREIGN, "trusted"),
         "the foreign handler is trusted before the Nexus installs"
     );
-    for set in hook_settings(&["SessionStart"], &client, &codex_executable(), &[&home]) {
+    for set in hook_settings(
+        &[meta::HookName::SessionStart],
+        &client,
+        &codex_executable(),
+        &[&home],
+    ) {
         pair.set(set);
     }
     assert_eq!(
@@ -1866,7 +1871,7 @@ fn ours_placed_before_a_trusted_foreign_handler_is_left_in_place_when_it_is_remo
     );
     ours_is_trusted(&home, "session_start:0:0", &client);
     let before = fs::read(home.hooks_json()).expect("hooks.json is there");
-    pair.set(meta::Set::RemoveHook(meta::HookName("SessionStart".into())));
+    pair.set(meta::Set::RemoveHook(meta::HookName::SessionStart));
     let installations = pair.installations();
     let [
         meta::HomeInstallation {
@@ -1892,15 +1897,28 @@ fn ours_placed_before_a_trusted_foreign_handler_is_left_in_place_when_it_is_remo
 }
 
 #[test]
-fn a_hook_name_codex_does_not_list_leaves_the_install_untrusted_and_the_listed_hooks_trusted() {
+fn the_meta_text_refuses_an_unknown_hook_before_setting_it() {
     let pair = Pair::started();
     pair.configured();
     let home = CodexHome::made(&pair.scratch, "codex-home");
     let client = Pair::executable("codex-harness-hook")
         .to_string_lossy()
         .into_owned();
+    let refused = Command::new(Pair::executable("codex-harness-meta"))
+        .arg("Configure.Hooks.[ SessionStart AuditUnknownEvent ]")
+        .envs(pair.scratch.environment())
+        .output()
+        .expect("the meta CLI ran");
+    assert!(!refused.status.success());
+    let answer = format!(
+        "{}{}",
+        String::from_utf8_lossy(&refused.stdout),
+        String::from_utf8_lossy(&refused.stderr)
+    );
+    assert!(answer.contains("Unreadable"), "typed refusal: {answer}");
+    assert!(pair.readout().hook_configuration.hooks.0.is_empty());
     for set in hook_settings(
-        &["SessionStart", "AuditUnknownEvent"],
+        &[meta::HookName::SessionStart],
         &client,
         &codex_executable(),
         &[&home],
@@ -1908,34 +1926,40 @@ fn a_hook_name_codex_does_not_list_leaves_the_install_untrusted_and_the_listed_h
         pair.set(set);
     }
     let installations = pair.installations();
-    let [
-        meta::HomeInstallation {
-            file_path,
-            installation: meta::Installation::Untrusted(diagnostic),
-        },
-    ] = installations.as_slice()
-    else {
-        panic!("the home is installed untrusted: {installations:?}");
-    };
-    assert_eq!(*file_path, home.file_path());
-    assert!(
-        diagnostic.0.contains("AuditUnknownEvent"),
-        "the installation names the hook Codex does not list: {diagnostic:?}"
+    assert_eq!(
+        installations,
+        vec![meta::HomeInstallation {
+            file_path: home.file_path(),
+            installation: meta::Installation::Installed,
+        }]
     );
     ours_is_trusted(&home, "session_start:0:0", &client);
     pair.end(Member::Nexus);
 }
 
 #[test]
-fn a_hook_name_in_a_case_codex_does_not_read_is_untrusted_beside_the_name_it_reads() {
+fn the_meta_text_refuses_a_hook_name_in_the_wrong_case_before_setting_it() {
     let pair = Pair::started();
     pair.configured();
     let home = CodexHome::made(&pair.scratch, "codex-home");
     let client = Pair::executable("codex-harness-hook")
         .to_string_lossy()
         .into_owned();
+    let refused = Command::new(Pair::executable("codex-harness-meta"))
+        .arg("Configure.Hooks.[ SessionStart sessionStart ]")
+        .envs(pair.scratch.environment())
+        .output()
+        .expect("the meta CLI ran");
+    assert!(!refused.status.success());
+    let answer = format!(
+        "{}{}",
+        String::from_utf8_lossy(&refused.stdout),
+        String::from_utf8_lossy(&refused.stderr)
+    );
+    assert!(answer.contains("Unreadable"), "typed refusal: {answer}");
+    assert!(pair.readout().hook_configuration.hooks.0.is_empty());
     for set in hook_settings(
-        &["SessionStart", "sessionStart"],
+        &[meta::HookName::SessionStart],
         &client,
         &codex_executable(),
         &[&home],
@@ -1943,25 +1967,18 @@ fn a_hook_name_in_a_case_codex_does_not_read_is_untrusted_beside_the_name_it_rea
         pair.set(set);
     }
     let installations = pair.installations();
-    let [
-        meta::HomeInstallation {
-            file_path,
-            installation: meta::Installation::Untrusted(diagnostic),
-        },
-    ] = installations.as_slice()
-    else {
-        panic!("the home is installed untrusted: {installations:?}");
-    };
-    assert_eq!(*file_path, home.file_path());
-    assert!(
-        diagnostic.0.contains("sessionStart") && !diagnostic.0.contains("SessionStart"),
-        "the installation names the spelling Codex does not read, and only it: {diagnostic:?}"
+    assert_eq!(
+        installations,
+        vec![meta::HomeInstallation {
+            file_path: home.file_path(),
+            installation: meta::Installation::Installed,
+        }]
     );
     let events = home.hooks_json_value();
     assert!(
         events["hooks"].get("SessionStart").is_some()
-            && events["hooks"].get("sessionStart").is_some(),
-        "both names are written to hooks.json: {events}"
+            && events["hooks"].get("sessionStart").is_none(),
+        "only the typed name is written to hooks.json: {events}"
     );
     assert_eq!(
         home.listed()
@@ -1986,7 +2003,7 @@ fn a_removal_while_the_codex_executable_is_missing_is_untrusted_and_a_retry_clea
     );
     let missing = pair.scratch.text("no-codex/bin/codex");
     pair.set(meta::Set::CodexExecutable(meta::CodexExecutable(missing)));
-    pair.set(meta::Set::RemoveHook(meta::HookName("SessionStart".into())));
+    pair.set(meta::Set::RemoveHook(meta::HookName::SessionStart));
     let installations = pair.installations();
     let [
         meta::HomeInstallation {
@@ -2031,7 +2048,7 @@ fn a_home_dropped_after_another_was_broken_loses_its_hooks_and_trust_when_the_ot
         .to_string_lossy()
         .into_owned();
     for set in hook_settings(
-        &["SessionStart"],
+        &[meta::HookName::SessionStart],
         &client,
         &codex_executable(),
         &[&first, &second],
