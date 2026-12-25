@@ -1178,8 +1178,8 @@ fn a_launcher_ended_by_sigterm_ends_its_pair() {
     let status = pair.launcher.wait().expect("the launcher ends");
     pair.ended = true;
     assert!(
-        !status.success(),
-        "the launcher ends in an error naming the signal: {status:?}"
+        status.success(),
+        "the launcher ends cleanly on a requested stop: {status:?}"
     );
     for (name, pid) in [("daemon", pair.nexus), ("translator", pair.translator)] {
         assert!(
