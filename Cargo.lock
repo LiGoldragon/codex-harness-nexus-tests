@@ -93,7 +93,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 [[package]]
 name = "codex-harness-nexus"
 version = "0.8.0"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=f45cc22f0790f2c06b66d0edbd1079cbab23d057#f45cc22f0790f2c06b66d0edbd1079cbab23d057"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=27962cd4114514a8271a48d54f88b83b9cedc010#27962cd4114514a8271a48d54f88b83b9cedc010"
 dependencies = [
  "datom-codec",
  "futures-channel",
@@ -145,7 +145,7 @@ dependencies = [
 [[package]]
 name = "codex-harness-translator"
 version = "0.8.0"
-source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=f45cc22f0790f2c06b66d0edbd1079cbab23d057#f45cc22f0790f2c06b66d0edbd1079cbab23d057"
+source = "git+https://github.com/LiGoldragon/codex-harness-nexus?rev=27962cd4114514a8271a48d54f88b83b9cedc010#27962cd4114514a8271a48d54f88b83b9cedc010"
 dependencies = [
  "codex-harness-nexus",
  "datom-codec",
@@ -351,7 +351,7 @@ dependencies = [
 [[package]]
 name = "harness-nexus-library"
 version = "1.2.0"
-source = "git+https://github.com/LiGoldragon/harness-nexus-library?rev=6a0c3708255a2f8c4e266d8950e95ccfcf6f7b10#6a0c3708255a2f8c4e266d8950e95ccfcf6f7b10"
+source = "git+https://github.com/LiGoldragon/harness-nexus-library?rev=032f12a21999837a71e0958435b4acdd0480edbb#032f12a21999837a71e0958435b4acdd0480edbb"
 dependencies = [
  "datom-codec",
  "protos",
@@ -520,7 +520,7 @@ dependencies = [
 [[package]]
 name = "meta-signal-codex-harness-nexus"
 version = "0.8.0"
-source = "git+https://github.com/LiGoldragon/meta-signal-codex-harness-nexus?rev=86e7698fdc5da3b7aad0e128be72c297ad224439#86e7698fdc5da3b7aad0e128be72c297ad224439"
+source = "git+https://github.com/LiGoldragon/meta-signal-codex-harness-nexus?rev=51a9eef032ce77631ab8d50fa8920ad8fff81233#51a9eef032ce77631ab8d50fa8920ad8fff81233"
 dependencies = [
  "datom-codec",
  "harness-nexus-library",
@@ -897,7 +897,7 @@ dependencies = [
 [[package]]
 name = "signal-codex-harness-nexus"
 version = "0.9.0"
-source = "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=7b8f14916f694572dc6adf2f82eb22667fccb43c#7b8f14916f694572dc6adf2f82eb22667fccb43c"
+source = "git+https://github.com/LiGoldragon/signal-codex-harness-nexus?rev=e3f11b8b6f0ef23b2f3d1f6be87e59904c82441b#e3f11b8b6f0ef23b2f3d1f6be87e59904c82441b"
 dependencies = [
  "datom-codec",
  "harness-nexus-library",
@@ -910,8 +910,8 @@ dependencies = [
 
 [[package]]
 name = "signal-curriculum-nexus"
-version = "0.21.0"
-source = "git+https://github.com/LiGoldragon/signal-curriculum-nexus?rev=fa7417b3ff30459dea58c8e43358259d1d0292c0#fa7417b3ff30459dea58c8e43358259d1d0292c0"
+version = "0.22.0"
+source = "git+https://github.com/LiGoldragon/signal-curriculum-nexus?rev=9b08fb6c0f2539988a5cd83507d1cbc8a1c5d506#9b08fb6c0f2539988a5cd83507d1cbc8a1c5d506"
 dependencies = [
  "datom-codec",
  "ethos-zero",
@@ -919,12 +919,13 @@ dependencies = [
  "protos",
  "rkyv",
  "signal",
+ "translator-contract",
 ]
 
 [[package]]
 name = "signal-flow"
-version = "1.3.0"
-source = "git+https://github.com/LiGoldragon/flow?rev=cc29e6e589af894f566698e80c062272e72f951c#cc29e6e589af894f566698e80c062272e72f951c"
+version = "1.5.0"
+source = "git+https://github.com/LiGoldragon/flow?rev=48944f961f1b86a431124c78fe308f2459540f24#48944f961f1b86a431124c78fe308f2459540f24"
 dependencies = [
  "datom-codec",
  "nexus",
