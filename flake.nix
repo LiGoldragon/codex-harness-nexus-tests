@@ -4,7 +4,7 @@
   # The Nexus whose pair the tests run, at the revision its crates are
   # taken at through Cargo, built on this base.
   inputs.codex-harness-nexus = {
-    url = "github:LiGoldragon/codex-harness-nexus/439605d8e9711c9977998ff38e90f4fbfee00e92";
+    url = "github:LiGoldragon/codex-harness-nexus/7ce185d0078ba26ab15aed69a0e11c74b774f7dd";
     inputs.base.follows = "base";
   };
   outputs =
